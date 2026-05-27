@@ -1,21 +1,285 @@
-# SwebenchElixir
+# swebench-elixir
 
-**TODO: Add description**
+A SWE-bench–style benchmark for evaluating LLM code-generation against
+real Elixir / OTP bugs. Each instance is a hand-curated bug fix from a
+public Elixir library (today: 12 instances from `elixir-plug/plug`) paired
+with the test patch the upstream PR added. A model is given the issue
+text and the repo at the buggy base SHA; the grader applies the model's
+patch plus the hidden test patch and runs `mix compile` + `mix test
+file:line` for the FAIL_TO_PASS and PASS_TO_PASS sets. An instance is
+**resolved** iff all hidden tests pass and pre-existing tests don't
+regress.
 
-## Installation
+The benchmark itself is Elixir 1.19 / OTP 28. Agent harnesses are
+external (Pi is a TypeScript CLI invoked via `npx`); each is a thin
+adapter implementing the `SwebenchElixir.Harness` behaviour.
 
-If [available in Hex](https://hex.pm/docs/publish), the package can be installed
-by adding `swebench_elixir` to your list of dependencies in `mix.exs`:
+Status: usable end-to-end on host-side fixtures. Single harness (Pi),
+single repo (Plug), 12 instances. Not yet sandboxed (no Docker), not yet
+a leaderboard.
 
-```elixir
-def deps do
-  [
-    {:swebench_elixir, "~> 0.1.0"}
-  ]
-end
+## Quick start
+
+```bash
+git clone <this-repo> && cd elixir_llm_bench
+mix deps.get
+mix test                          # 96 default tests
+mix swebench.prepare_fixture --all  # clones Plug into each fixture, ~1m one time
+mix test --only real_repo         # 25 :real_repo controls; ~1m
 ```
 
-Documentation can be generated with [ExDoc](https://github.com/elixir-lang/ex_doc)
-and published on [HexDocs](https://hexdocs.pm). Once published, the docs can
-be found at <https://hexdocs.pm/swebench_elixir>.
+Run a single instance under a real Pi+Claude session:
 
+```bash
+export ANTHROPIC_API_KEY=...
+mix swebench.run \
+    --instance priv/fixtures/instances/plug-001/instance.json \
+    --model anthropic/claude-sonnet-4-6 \
+    --harness pi
+```
+
+Sweep every instance in parallel:
+
+```bash
+mix swebench.run --all \
+    --model anthropic/claude-sonnet-4-6 \
+    --harness pi \
+    --concurrency 4
+```
+
+Aggregate results:
+
+```bash
+mix swebench.report                                  # full table
+mix swebench.report --model claude-sonnet-4-6       # one model
+mix swebench.report --format csv > out.csv          # spreadsheet shape
+```
+
+## Operational prerequisites
+
+- Elixir 1.19+, OTP 28+
+- `git` on `PATH`
+- For the Pi harness: Node 18+ / `npx`; Pi is auto-fetched at the pinned
+  version (`@earendil-works/pi-coding-agent@0.75.5`).
+- For Pi runs: a provider API key in the environment (`ANTHROPIC_API_KEY`,
+  `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`,
+  `OPENROUTER_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, or
+  `GROQ_API_KEY` — `preflight/1` refuses to launch without one for the
+  selected provider).
+- ~500 MB of `/tmp` per concurrent run (the harness copies the fixture
+  worktree into a per-run dir; not cleaned up automatically).
+
+## Anatomy of an instance
+
+Every instance lives at `priv/fixtures/instances/<id>/` and contains:
+
+```
+instance.json   committed; the schema record (issue body, source_pr, locators, ...)
+gold.patch      committed; the upstream PR's lib/ change
+test.patch      committed; the upstream PR's test/ change
+repo/           gitignored; the prepared upstream clone at base_commit
+```
+
+`repo/` is gitignored because it's large (deps + sometimes _build),
+reproducible by re-running `mix swebench.prepare_fixture <id>`, and not
+worth committing.
+
+The `instance.json` shape (see `SwebenchElixir.Instance`):
+
+```jsonc
+{
+  "instance_id": "plug-001",
+  "repo": "elixir-plug/plug",
+  "base_commit": "200d432d...",        // SHA the PR branched from
+  "source_pr": 1298,                   // upstream PR for provenance
+  "issue_title": "...",
+  "issue_body": "...",                 // raw upstream issue when one exists, else PR description
+  "gold_patch_path": "gold.patch",     // or inline "gold_patch": "..."
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [                    // tests that pass only AFTER gold is applied
+    {"file": "test/.../foo_test.exs", "line": 900, "name": "..."}
+  ],
+  "pass_to_pass": [                    // tests that must stay green
+    {"file": "test/.../foo_test.exs", "line": 25, "name": "..."}
+  ],
+  "fixture_base_path": "repo",         // "repo" => real-repo; anything else => synthetic
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  ...
+}
+```
+
+Line numbers in `fail_to_pass` / `pass_to_pass` are **after** the test
+patch is applied. The grader's selector is `mix test <file>:<line>`,
+which ExUnit resolves to the `test "..."` block at or before that line.
+
+## How grading works
+
+`SwebenchElixir.Grader.grade/2` is host-side, two-phase:
+
+1. Copy `repo/` to a fresh tmp dir; per-grade `HOME` / `MIX_HOME` /
+   `HEX_HOME` / `REBAR_CACHE_DIR` point inside that tmp dir so
+   concurrent grades can't corrupt each other's caches.
+2. Apply the candidate patch (the agent's output) and the hidden test
+   patch via `git apply --whitespace=nowarn`. Run `mix compile --force`.
+   If compile fails, return early.
+3. For each `fail_to_pass` and `pass_to_pass` locator: `mix test
+   <file>:<line>`, exit-code-based pass/fail. The two sets run in
+   separate `mix test` invocations because they often share a file and
+   we don't want a FAIL_TO_PASS failure to poison the PASS_TO_PASS exit
+   code.
+
+`grade.resolved == true` iff every check is green:
+`patch_applies && compile && fail_to_pass && pass_to_pass`.
+
+## How an instance gets validated
+
+`mix swebench.prepare_fixture <id>` runs two controls on every prepared
+fixture, regardless of whether anyone's about to use it:
+
+- **Gold control**: applying `gold.patch` resolves the instance.
+- **Empty control**: an empty candidate patch does *not* resolve it
+  (i.e. the FAIL_TO_PASS tests really do fail without the fix).
+
+If either fails the fixture is rejected — the instance is broken (lines
+drifted, gold lost to a rebase, deps don't fetch, OTP version mismatch,
+etc.) and any model failure or success against it would be uninterpretable.
+
+## Adding a new instance
+
+1. Pick a small merged bug-fix PR from a real Elixir repo with both
+   `lib/` and `test/` changes. Avoid: feature adds with no test, typo
+   fixes, multi-PR refactors. Prefer: a contained behaviour gap with a
+   tight new test.
+2. Create the directory:
+   ```
+   priv/fixtures/instances/<new-id>/
+   ```
+3. Capture the PR diff and split it into `gold.patch` (the `lib/`
+   portion) and `test.patch` (the `test/` portion). The simplest tool
+   is awk against the raw `.diff` URL:
+   ```bash
+   curl -sSL https://patch-diff.githubusercontent.com/raw/<repo>/pull/<n>.diff \
+     | awk '/^diff --git a\/lib\// { s="lib"; print > "gold.patch"; next }
+            /^diff --git a\/test\// { s="test"; print > "test.patch"; next }
+            { if (s=="lib") print >> "gold.patch"; else if (s=="test") print >> "test.patch" }'
+   ```
+4. Write `instance.json`. For `issue_body`, use the raw upstream GitHub
+   issue body when the PR links one (`Fixes #N` / `Closes #N`); fall
+   back to the PR description otherwise. Don't synthesize a polished
+   spec — real SWE-bench bodies are messy, and prescriptive hints
+   ("the fix lives in `lib/X.ex`") let weaker models cheat.
+5. Identify FAIL_TO_PASS and PASS_TO_PASS line numbers **after** the
+   test patch is applied. The fastest path: `git apply test.patch && mix
+   test test/plug/foo_test.exs` and read the failure lines out of the
+   output.
+6. Run `mix swebench.prepare_fixture <new-id>`. It will clone, fetch
+   deps, and run both controls. If it says `OK gold resolves, empty
+   does not`, the fixture is admittable.
+7. The integration suite (`mix test --only real_repo`) auto-discovers
+   any new fixture with `fixture_base_path == "repo"` — no test code
+   edits needed.
+
+## Architecture
+
+```
+mix swebench.run
+        │
+        ▼
+SwebenchElixir.Orchestrator                  (Task.async_stream over (instance, model) pairs)
+        │
+        ├── harness.preflight/1               (Pi version + provider env-var check)
+        │
+        ├── harness.run/3                     (Pi: subprocess + git diff)
+        │       │
+        │       └── SwebenchElixir.Harness.PiRunner.System
+        │             (Port → npx → pi --mode json, streams trace.jsonl)
+        │
+        └── Grader.grade/3                    (cp fixture base, apply patches, mix compile/test)
+
+results/<run_id>/record.json                  (per-run JSON)
+results/sweep-<sweep_id>.json                 (per-sweep manifest)
+<orchestrator_workdir>/trace.jsonl            (Pi event stream; in /tmp, not in results/)
+```
+
+Adapters implement `SwebenchElixir.Harness` (`run/3`, `preflight/1`,
+`identifier/0`). The Pi adapter delegates subprocess execution to a
+`PiRunner` behaviour so tests can swap in a stub without touching the
+binary.
+
+Synthetic fixtures (for unit tests) are materialized in tmp dirs by
+`SwebenchElixir.TestSupport.SyntheticFixture` — no on-disk fixtures
+are required for the default test run.
+
+## What a record looks like
+
+```json
+{
+  "run_id": "AAkQmpUPBFlQaVq7",
+  "instance_id": "plug-001",
+  "harness": "pi-coding-agent@0.75.5",
+  "model": {"provider": "anthropic", "model_id": "claude-sonnet-4-6", ...},
+  "result": {
+    "model_patch": "diff --git a/lib/plug/static.ex\n...",
+    "trace_path": "/tmp/swebench-orch-plug-001-.../trace.jsonl",
+    "iterations": 6,
+    "wall_clock_seconds": 51.0,
+    "tokens_input": 41848,       // total input incl. cached
+    "tokens_output": 2872,
+    "cache_read_tokens": 31531,  // billed at ~10% of base
+    "cache_write_tokens": 10309, // billed at ~125% of base
+    "api_cost_usd": 0.0912,
+    "stop_reason": "ok"
+  },
+  "grade": {
+    "resolved": true,
+    "checks": {
+      "patch_applies": true,
+      "compile": true,
+      "fail_to_pass": true,
+      "pass_to_pass": true
+    }
+  },
+  "started_at": "2026-05-27T03:02:46.318438Z",
+  "finished_at": "2026-05-27T03:02:46.459714Z"
+}
+```
+
+## Known limitations
+
+- **Host-side grading**: `mix test` runs against the host filesystem.
+  Trusted-model-only. Plan §8.2 calls for Docker; not yet built.
+- **Single harness**: only Pi. mini-SWE-agent and Claude Code / Codex
+  CLI adapters are planned (§5.6).
+- **Single repo**: every instance is from `elixir-plug/plug`. Pilot
+  scope is 20-25 instances spanning Phoenix and Ecto too.
+- **Tmp-dir leak**: orchestrator workdirs (`/tmp/swebench-orch-*`) are
+  not auto-cleaned. Periodic `rm -rf` is fine; correctness isn't
+  affected (each run gets a fresh URL-safe-base64 random subdir).
+- **Issue body sourcing**: when a PR has no linked issue, we use the
+  PR description verbatim. PR descriptions often name the new option /
+  function being added, which leaks a hint a real GitHub issue
+  wouldn't. Flagged for cleanup if it becomes a contamination concern.
+
+## Useful commands
+
+```bash
+mix test                                      # default suite (no fixtures)
+mix test --only real_repo                     # real-repo control sweep
+mix swebench.prepare_fixture <id>             # one fixture
+mix swebench.prepare_fixture --all            # all real-repo fixtures
+mix swebench.prepare_fixture <id> --force     # re-clone from scratch
+mix swebench.run --all --model ... --harness pi --concurrency 4
+mix swebench.report                           # text table
+mix swebench.report --format csv > out.csv
+mix swebench.report --format json | jq .summary
+
+scripts/watch.sh                              # live tail of an in-flight run
+```
+
+## Project plan
+
+The detailed design (selection criteria, two-phase grading, Docker
+runtime, leaderboard) lives in `swe-bench-elixir-plan.md` at the repo
+root. Section references throughout the code (§5.6, §8.2, §11) point
+into that document.
