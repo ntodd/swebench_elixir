@@ -1,0 +1,29 @@
+{
+  "instance_id": "plug-012",
+  "repo": "elixir-plug/plug",
+  "base_commit": "91de0050ba73e5aa9ecd74bd1c2c5b75b8bd0e8b",
+  "source_pr": 1269,
+  "issue_title": "Implement a more comprehensive way to get connection information",
+  "issue_body": "Today `Plug.Conn` exposes `get_peer_data/1` for the *remote* side of the connection (the client's address, port, and presented TLS cert when available). That's only half of what a plug commonly needs:\n\n- The **local (sock) side** — which address and port the request actually arrived on — is missing entirely. This matters whenever a single process binds multiple listeners (e.g. dual-stack `0.0.0.0` and `[::]`, or running the same VM behind multiple frontends) and the plug wants to behave differently per listener.\n- Information about the **negotiated TLS session itself** — version, cipher, SNI, ALPN — is also unavailable. Adapters like Bandit and Cowboy already collect this from `:ssl`, but Plug has no contract for surfacing it.\n\nAdd two new pieces of metadata, parallel in shape to `get_peer_data`:\n\n- `Plug.Conn.get_sock_data/1` returning `%{address: :inet.ip_address(), port: :inet.port_number()}`.\n- `Plug.Conn.get_ssl_data/1` returning the underlying `:ssl.connection_info()` map, or `nil` for non-SSL connections.\n\nBoth go through the adapter behaviour the same way `get_peer_data` does, so any adapter that can populate them does so via callbacks; adapters that can't keep working unchanged. The in-repo test adapter must support both, including a `put_sock_data` / `put_ssl_data` helper in `Plug.Test` so plug authors can write tests against the new fields without spinning up a real socket.",
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/conn_test.exs", "line": 119, "name": "peer_data and remote_ip fields"},
+    {"file": "test/plug/adapters/test/conn_test.exs", "line": 188, "name": "use custom sock data"},
+    {"file": "test/plug/adapters/test/conn_test.exs", "line": 194, "name": "use custom ssl data"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/adapters/test/conn_test.exs", "line": 182, "name": "use custom peer data"},
+    {"file": "test/plug/adapters/test/conn_test.exs", "line": 17, "name": "custom params"},
+    {"file": "test/plug/adapters/test/conn_test.exs", "line": 88, "name": "no body or params"}
+  ],
+  "pass_to_pass_rationale": "The 'use custom peer data' test is the existing pattern that put_sock_data / put_ssl_data must mirror — it pins the put_* helper shape and the Plug.Test adapter contract. The custom-params and no-body-or-params tests guard the conn-construction path the test adapter must not regress while adding the new fields.",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "hard",
+  "tags": ["plug", "conn", "adapter", "behaviour", "multi-file", "real-repo"],
+  "fixture_base_path": "repo"
+}

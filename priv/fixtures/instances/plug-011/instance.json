@@ -1,0 +1,28 @@
+{
+  "instance_id": "plug-011",
+  "repo": "elixir-plug/plug",
+  "base_commit": "faff77d01593b82591114b786d6c736a750b1177",
+  "source_pr": 1250,
+  "issue_title": "Deprecate owner field on Plug.Conn; track owner in the adapter instead",
+  "issue_body": "@mtrudel instead of tracking the owner in the connection, and potentially making it _too_ large, it probably makes more sense to track it in the adapter and have the adapter send the message.\n\nThe `:owner` field on `Plug.Conn` is set by adapters (via `Plug.Conn.Adapter.conn/8`) and read back in `Plug.Conn.send_resp/1`, `send_file/3`, and `send_chunked/2` to `send/2` the well-known `{:plug_conn, :sent}` message after the response goes out. That responsibility doesn't really belong on the public conn struct: it bloats the conn for every consumer and forces every adapter to capture the request pid, even adapters whose request-process model doesn't fit. The adapter already knows where the response is going (it just handled it); it should own the bookkeeping of which process to notify, and `Plug.Conn` should treat `:owner` as optional going forward.\n\nThe `{:plug_conn, :sent}` message must continue to be delivered exactly once per response — production code (e.g. `Plug.ErrorHandler`) keys off it to decide whether a request is still in flight. The change should not regress the `Plug.Conn.AlreadySentError` machinery, send_file, send_chunked, or the test adapter that ships in this repo.",
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/conn_test.exs", "line": 1429, "name": "does not delegate to connections' adapter's chunk/2 when called with an empty chunk"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/conn_test.exs", "line": 211, "name": "send_resp/3"},
+    {"file": "test/plug/conn_test.exs", "line": 221, "name": "send_resp/3 sends owner a message"},
+    {"file": "test/plug/conn_test.exs", "line": 234, "name": "send_resp/3 raises when connection was already sent"},
+    {"file": "test/plug/conn_test.exs", "line": 249, "name": "send_resp/3 runs before_send callbacks"}
+  ],
+  "pass_to_pass_rationale": "The fix moves the {:plug_conn, :sent} send from Plug.Conn into the test adapter's send_resp/send_chunked callbacks. PASS_TO_PASS picks the send_resp happy path, the existing 'sends owner a message' test (which verifies the {:plug_conn, :sent} message still arrives — the most important regression check for this refactor), the AlreadySentError path, and the before_send callback path. If the adapter forgets to send the message, or if Plug.Conn's nil-guard introduces a regression in the existing happy path, one of these will trip.",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "hard",
+  "tags": ["plug", "conn", "adapter", "deprecation", "multi-file", "real-repo"],
+  "fixture_base_path": "repo"
+}
