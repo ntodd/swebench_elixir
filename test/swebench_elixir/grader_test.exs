@@ -1,18 +1,19 @@
 defmodule SwebenchElixir.GraderTest do
   use ExUnit.Case, async: false
 
-  alias SwebenchElixir.{Grader, Instance, RunResult}
-
-  @demo_instance Path.expand("../../priv/fixtures/instances/demo-001/instance.json", __DIR__)
+  alias SwebenchElixir.{Grader, RunResult}
+  alias SwebenchElixir.TestSupport.SyntheticFixture
 
   setup do
-    instance = Instance.from_file(@demo_instance)
-    {:ok, instance: instance}
+    tmp = Path.join(System.tmp_dir!(), "swebench-grader-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(tmp)
+    on_exit(fn -> File.rm_rf!(tmp) end)
+    {:ok, SyntheticFixture.build(tmp)}
   end
 
   describe "grade/2" do
-    test "gold patch is resolved", %{instance: instance} do
-      result = RunResult.new(%{model_patch: instance.gold_patch})
+    test "gold patch is resolved", %{instance: instance, gold_patch: gold} do
+      result = RunResult.new(%{model_patch: gold})
       grade = Grader.grade(instance, result)
 
       assert grade.resolved == true
@@ -21,12 +22,11 @@ defmodule SwebenchElixir.GraderTest do
       assert grade.checks.pass_to_pass == true
     end
 
-    test "empty patch is not resolved (FAIL_TO_PASS test still fails)", %{instance: instance} do
+    test "empty patch is not resolved (FAIL_TO_PASS still fails)", %{instance: instance} do
       result = RunResult.new(%{model_patch: ""})
       grade = Grader.grade(instance, result)
 
       assert grade.resolved == false
-      # Base compiles fine
       assert grade.checks.compile == true
       assert grade.checks.fail_to_pass == false
       assert grade.checks.pass_to_pass == true
@@ -41,22 +41,16 @@ defmodule SwebenchElixir.GraderTest do
     end
 
     test "regression patch breaks PASS_TO_PASS", %{instance: instance} do
+      # Replace the working binary clause with one that returns nil, so the
+      # existing "greets a name" test (PASS_TO_PASS) regresses.
       regression = """
       diff --git a/lib/demo.ex b/lib/demo.ex
-      index 283e54c..0000000 100644
       --- a/lib/demo.ex
       +++ b/lib/demo.ex
-      @@ -1,10 +1,5 @@
+      @@ -1,3 +1,3 @@
        defmodule Demo do
-         @moduledoc "Tiny demo library used by the grader self-test."
-      -
-      -  @doc \"\"\"
-      -  Greet a name. Bug: only the binary clause is present, so `greet(nil)`
-      -  raises `FunctionClauseError`. The hidden test exposes this; the gold
-      -  patch adds the nil clause.
-      -  \"\"\"
       -  def greet(name) when is_binary(name), do: "Hello, " <> name <> "!"
-      +  def greet(nil), do: nil
+      +  def greet(name) when is_binary(name), do: nil
        end
       """
 

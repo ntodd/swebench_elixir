@@ -197,9 +197,10 @@ defmodule SwebenchElixir.Harness.Pi do
 
   # Two cases:
   #
-  # 1. Synthetic fixture (demo-001 etc): the copied worktree is a plain
-  #    directory with no .git/. We `git init`, commit everything as the
-  #    base, then pin `refs/swebench/base` to that commit.
+  # 1. Synthetic fixture: the copied worktree is a plain directory with no
+  #    .git/. We `git init`, commit everything as the base, then pin
+  #    `refs/swebench/base` to that commit. Test suites use this shape via
+  #    `SwebenchElixir.TestSupport.SyntheticFixture`.
   #
   # 2. Real-repo fixture (plug-001 etc): the copied worktree is already a
   #    clone at the pinned base SHA. `git init` is idempotent there, but

@@ -16,19 +16,12 @@ defmodule Mix.Tasks.Swebench.Run do
   `--instance` and `--all` are mutually exclusive. `--all` runs every
   real-repo fixture under `priv/fixtures/instances/` (instances whose
   `fixture_base_path` is the conventional `repo/` subdirectory).
-  Synthetic fixtures like `demo-001` are excluded.
 
   ## Examples
 
-      # Smoke test with the fake harness (no API keys needed)
+      # Single instance against the real Pi harness (requires ANTHROPIC_API_KEY)
       mix swebench.run \\
-          --instance priv/fixtures/instances/demo-001/instance.json \\
-          --model fake/fake-1 \\
-          --harness fake
-
-      # Real Pi run against Claude (requires ANTHROPIC_API_KEY in env)
-      mix swebench.run \\
-          --instance priv/fixtures/instances/demo-001/instance.json \\
+          --instance priv/fixtures/instances/plug-001/instance.json \\
           --model anthropic/claude-sonnet-4-6 \\
           --harness pi
 
@@ -176,7 +169,9 @@ defmodule Mix.Tasks.Swebench.Run do
         paths = real_repo_fixture_paths()
 
         if paths == [] do
-          Mix.raise("--all found no real-repo fixtures under #{Fixture.fixtures_root()}")
+          Mix.raise(
+            "--all found no real-repo fixtures under #{Fixture.fixtures_root()}"
+          )
         end
 
         paths

@@ -15,11 +15,16 @@ defmodule Mix.Tasks.Swebench.RunTest do
       ids = Enum.map(paths, &Path.basename(Path.dirname(&1)))
       assert "plug-001" in ids
       assert "plug-012" in ids
-      assert "demo-001" not in ids, "synthetic fixtures must be excluded from --all"
 
       Enum.each(paths, fn p ->
         assert Path.basename(p) == "instance.json"
         assert File.exists?(p)
+
+        # Real-repo only: every selected fixture has the conventional "repo"
+        # fixture_base_path. If a synthetic fixture leaks into the --all
+        # selection, this assertion will trip.
+        raw = p |> File.read!() |> Jason.decode!()
+        assert raw["fixture_base_path"] == "repo"
       end)
     end
 

@@ -6,8 +6,8 @@ defmodule SwebenchElixir.FixtureTest do
   describe "list_instances/1" do
     test "returns instance_ids found under the fixtures root" do
       ids = Fixture.list_instances(Path.expand("../../priv/fixtures/instances", __DIR__))
-      assert "demo-001" in ids
       assert "plug-001" in ids
+      assert "plug-012" in ids
     end
 
     test "returns [] for a missing fixtures root" do
@@ -96,12 +96,35 @@ defmodule SwebenchElixir.FixtureTest do
                Fixture.prepare("nope-not-real", validate: false)
     end
 
-    test "returns :synthetic_fixture for instances whose fixture_base_path is not the repo/ convention" do
-      # demo-001 points its fixture_base_path at a sibling fixture directory
-      # ("../../demo_repo_base") rather than its own ./repo/. It's a
-      # hand-authored synthetic fixture that doesn't need cloning. The
-      # `--all` flow must not try to clone github.com/demo/demo.
-      assert {:ok, :synthetic_fixture} = Fixture.prepare("demo-001", validate: false)
+    @tag :tmp_dir
+    test "returns :synthetic_fixture for instances whose fixture_base_path is not the repo/ convention",
+         %{tmp_dir: tmp_dir} do
+      # The :synthetic_fixture branch fires when an instance's
+      # fixture_base_path is anything other than the conventional "repo".
+      # We exercise it by writing a tiny synthetic instance.json into a
+      # temp instance dir and pointing :fixtures_root at it.
+      instance_dir = Path.join(tmp_dir, "synth-bench")
+      File.mkdir_p!(Path.join(instance_dir, "elsewhere"))
+
+      File.write!(Path.join(instance_dir, "instance.json"), """
+      {
+        "instance_id": "synth-bench",
+        "repo": "synth/demo",
+        "base_commit": "fixture",
+        "issue_title": "x",
+        "issue_body": "x",
+        "gold_patch": "",
+        "test_patch": "",
+        "fail_to_pass": [],
+        "pass_to_pass": [],
+        "otp_version": "28",
+        "elixir_version": "1.19",
+        "fixture_base_path": "elsewhere"
+      }
+      """)
+
+      assert {:ok, :synthetic_fixture} =
+               Fixture.prepare("synth-bench", validate: false, fixtures_root: tmp_dir)
     end
   end
 end

@@ -1,23 +1,25 @@
 defmodule SwebenchElixir.OrchestratorTest do
   use ExUnit.Case, async: false
 
-  alias SwebenchElixir.{Instance, ModelConfig, Orchestrator, Storage}
+  alias SwebenchElixir.{ModelConfig, Orchestrator, Storage}
   alias SwebenchElixir.Harness.Fake
-
-  @demo_instance Path.expand("../../priv/fixtures/instances/demo-001/instance.json", __DIR__)
+  alias SwebenchElixir.TestSupport.SyntheticFixture
 
   setup do
     Fake.clear()
     tmp = Path.join(System.tmp_dir!(), "swebench-orch-#{System.unique_integer([:positive])}")
     File.mkdir_p!(tmp)
     on_exit(fn -> File.rm_rf!(tmp) end)
-    {:ok, results_root: tmp}
+
+    fixture = SyntheticFixture.build(tmp)
+    results_root = Path.join(tmp, "results")
+    File.mkdir_p!(results_root)
+
+    {:ok, Map.put(fixture, :results_root, results_root)}
   end
 
   test "runs every (instance, model) pair through harness + grader + storage",
-       %{results_root: results_root} do
-    instance = Instance.from_file(@demo_instance)
-
+       %{instance: instance, results_root: results_root} do
     m1 = ModelConfig.new(%{provider: "fake", model_id: "fake-1"})
     m2 = ModelConfig.new(%{provider: "fake", model_id: "fake-2"})
 
@@ -53,8 +55,7 @@ defmodule SwebenchElixir.OrchestratorTest do
   end
 
   test "harness-level errors land in the record's error field",
-       %{results_root: results_root} do
-    instance = Instance.from_file(@demo_instance)
+       %{instance: instance, results_root: results_root} do
     m = ModelConfig.new(%{provider: "fake", model_id: "fake-err"})
     Fake.register_error({instance.instance_id, m.model_id}, :explosion)
 
@@ -69,9 +70,10 @@ defmodule SwebenchElixir.OrchestratorTest do
     assert record.grade.resolved == false
   end
 
-  test "on_record callback receives every record", %{results_root: results_root} do
-    instance = Instance.from_file(@demo_instance)
+  test "on_record callback receives every record",
+       %{instance: instance, results_root: results_root} do
     m = ModelConfig.new(%{provider: "fake", model_id: "fake-cb"})
+    Fake.register({instance.instance_id, m.model_id}, instance.gold_patch)
 
     parent = self()
 

@@ -79,7 +79,7 @@ defmodule SwebenchElixir.Fixture do
 
   - `:synthetic_fixture` — the instance's `fixture_base_path` is not the
     conventional `repo/` subdirectory (it's a hand-authored synthetic
-    fixture like demo-001), so there's nothing to clone or fetch
+    fixture), so there's nothing to clone or fetch
   - `:already_prepared` — `repo/` was present and `:force` was not set, and
     validation was skipped (`validate: false`)
   - `:prepared` — newly cloned + deps fetched, validation skipped
@@ -89,33 +89,34 @@ defmodule SwebenchElixir.Fixture do
           {:ok, :synthetic_fixture | :already_prepared | :prepared | map()}
           | {:error, term()}
   def prepare(instance_id, opts \\ []) do
-    json_path = Path.join(instance_dir(instance_id), "instance.json")
+    root = Keyword.get(opts, :fixtures_root, fixtures_root())
+    json_path = Path.join([root, instance_id, "instance.json"])
 
     if File.exists?(json_path) do
-      do_prepare(json_path, instance_id, opts)
+      do_prepare(json_path, instance_id, opts, root)
     else
       {:error, {:no_instance_json, json_path}}
     end
   end
 
-  defp do_prepare(json_path, instance_id, opts) do
+  defp do_prepare(json_path, instance_id, opts, root) do
     raw = json_path |> File.read!() |> Jason.decode!()
 
     # Only instances that point fixture_base_path at the conventional
     # `repo/` subdirectory need cloning/dep-fetching. Synthetic fixtures
-    # (demo-001 etc) point at a hand-authored sibling tree and are checked
-    # in — they're either present or they're not, no preparation step.
+    # point at a hand-authored sibling tree and are either present on disk
+    # or not — there's no preparation step for them.
     if Map.get(raw, "fixture_base_path") != "repo" do
       {:ok, :synthetic_fixture}
     else
-      run_prepare_pipeline(raw, instance_id, opts)
+      run_prepare_pipeline(raw, instance_id, opts, root)
     end
   end
 
-  defp run_prepare_pipeline(raw, instance_id, opts) do
+  defp run_prepare_pipeline(raw, instance_id, opts, root) do
     repo_slug = Map.fetch!(raw, "repo")
     base_commit = Map.fetch!(raw, "base_commit")
-    repo_dir = Path.join(instance_dir(instance_id), "repo")
+    repo_dir = Path.join([root, instance_id, "repo"])
     force? = Keyword.get(opts, :force, false)
     validate? = Keyword.get(opts, :validate, true)
     cloner = Keyword.get(opts, :cloner, &default_cloner/3)

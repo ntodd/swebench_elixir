@@ -20,7 +20,14 @@ defmodule SwebenchElixir.Harness.Fake do
   defp agent_name, do: __MODULE__
 
   defp ensure_started do
-    case Agent.start_link(fn -> %{patches: %{}, errors: %{}} end, name: agent_name()) do
+    # Start unlinked so the agent isn't torn down when an individual test
+    # process exits. Using `Agent.start_link` here used to race: two test
+    # modules running async: false in parallel could see :already_started
+    # for a process that had just died with the previous test, then crash
+    # on the subsequent Agent.update with `no process`. The agent is
+    # effectively per-OS-process state, so an unlinked, name-registered
+    # process is the right shape.
+    case Agent.start(fn -> %{patches: %{}, errors: %{}} end, name: agent_name()) do
       {:ok, _pid} -> :ok
       {:error, {:already_started, _pid}} -> :ok
     end

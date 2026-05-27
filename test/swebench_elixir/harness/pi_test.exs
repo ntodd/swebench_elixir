@@ -1,11 +1,10 @@
 defmodule SwebenchElixir.Harness.PiTest do
   use ExUnit.Case, async: false
 
-  alias SwebenchElixir.{Instance, ModelConfig, RunConfig}
+  alias SwebenchElixir.{ModelConfig, RunConfig}
   alias SwebenchElixir.Harness.Pi
   alias SwebenchElixir.Harness.PiRunner.Stub
-
-  @demo_instance Path.expand("../../../priv/fixtures/instances/demo-001/instance.json", __DIR__)
+  alias SwebenchElixir.TestSupport.SyntheticFixture
 
   setup do
     Application.put_env(:swebench_elixir, :pi_runner, Stub)
@@ -26,7 +25,7 @@ defmodule SwebenchElixir.Harness.PiTest do
       end
     end)
 
-    instance = Instance.from_file(@demo_instance)
+    %{instance: instance} = SyntheticFixture.build(tmp)
     model = ModelConfig.new(%{provider: "anthropic", model_id: "claude-haiku-test"})
     run_config = RunConfig.new(%{workdir: tmp, wall_clock_seconds: 60})
 
