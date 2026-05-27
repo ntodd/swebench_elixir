@@ -1,0 +1,45 @@
+defmodule SwebenchElixir.RunResult do
+  @moduledoc """
+  Output of one harness run. Contains the candidate patch and per-run
+  telemetry. Grading is a separate phase and produces a `Grade` struct.
+  """
+
+  @enforce_keys [:model_patch]
+  defstruct [
+    :model_patch,
+    :trace_path,
+    wall_clock_seconds: 0.0,
+    iterations: 0,
+    tokens_input: 0,
+    tokens_output: 0,
+    api_cost_usd: 0.0,
+    stop_reason: nil,
+    raw_stdout: nil,
+    raw_stderr: nil
+  ]
+
+  @type t :: %__MODULE__{
+          model_patch: String.t(),
+          trace_path: Path.t() | nil,
+          wall_clock_seconds: float(),
+          iterations: non_neg_integer(),
+          tokens_input: non_neg_integer(),
+          tokens_output: non_neg_integer(),
+          api_cost_usd: float(),
+          stop_reason: atom() | nil,
+          raw_stdout: String.t() | nil,
+          raw_stderr: String.t() | nil
+        }
+
+  @spec new(map()) :: t()
+  def new(attrs) when is_map(attrs) do
+    struct!(__MODULE__, normalize(attrs))
+  end
+
+  defp normalize(attrs) do
+    Map.new(attrs, fn
+      {k, v} when is_binary(k) -> {String.to_atom(k), v}
+      {k, v} -> {k, v}
+    end)
+  end
+end

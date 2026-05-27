@@ -1,0 +1,13 @@
+diff --git a/test/demo_test.exs b/test/demo_test.exs
+index b35c220..3940339 100644
+--- a/test/demo_test.exs
++++ b/test/demo_test.exs
+@@ -4,4 +4,8 @@ defmodule DemoTest do
+   test "greets a name" do
+     assert Demo.greet("World") == "Hello, World!"
+   end
++
++  test "greets a nil with default" do
++    assert Demo.greet(nil) == "Hello, stranger!"
++  end
+ end

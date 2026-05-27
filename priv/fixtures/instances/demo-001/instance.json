@@ -1,0 +1,24 @@
+{
+  "instance_id": "demo-001",
+  "repo": "demo/demo",
+  "base_commit": "fixture",
+  "issue_title": "Demo.greet/1 raises on nil input",
+  "issue_body": "Demo.greet/1 has only a `when is_binary(name)` clause and raises FunctionClauseError when called with nil. It should return a default greeting in that case.",
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/demo_test.exs", "line": 8, "name": "greets a nil with default"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/demo_test.exs", "line": 4, "name": "greets a name"}
+  ],
+  "pass_to_pass_rationale": "Existing test that must keep passing after the fix.",
+  "otp_version": "28",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "easy",
+  "tags": ["demo", "fixture"],
+  "fixture_base_path": "../../demo_repo_base"
+}

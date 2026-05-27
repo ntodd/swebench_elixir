@@ -1,0 +1,17 @@
+diff --git a/lib/demo.ex b/lib/demo.ex
+index 283e54c..19a3197 100644
+--- a/lib/demo.ex
++++ b/lib/demo.ex
+@@ -1,10 +1,7 @@
+ defmodule Demo do
+   @moduledoc "Tiny demo library used by the grader self-test."
+ 
+-  @doc """
+-  Greet a name. Bug: only the binary clause is present, so `greet(nil)`
+-  raises `FunctionClauseError`. The hidden test exposes this; the gold
+-  patch adds the nil clause.
+-  """
++  @doc "Greet a name. The nil clause returns a default greeting."
++  def greet(nil), do: "Hello, stranger!"
+   def greet(name) when is_binary(name), do: "Hello, " <> name <> "!"
+ end
