@@ -1,0 +1,27 @@
+{
+  "instance_id": "plug-006",
+  "repo": "elixir-plug/plug",
+  "base_commit": "0fa1f9262e9cfa84fa2557acec4fd9762934df61",
+  "issue_title": "Plug.Router `to:` accepts function-plug atoms for `forward` but not for `match`",
+  "issue_body": "## Problem\n\n`Plug.Router` lets you point `forward \"/path\", to: ...` at either a module plug *or* a local function plug (an atom naming a `def fun(conn, opts)` on the router module). That asymmetry is surprising: `match`, `get`, `post`, etc. all funnel through the same `to:` plumbing but only `forward` honors the function-plug shape. Pointing `match \"/p\", to: :local_fun` either crashes at compile time or dispatches to a bogus module called `:local_fun`.\n\nThis matters for routers that want to dispatch a single endpoint to a local handler without spinning up a separate module plug just to satisfy the macro.\n\n## Reproduction\n\n```elixir\ndefmodule MyRouter do\n  use Plug.Router\n  plug :match\n  plug :dispatch\n\n  match \"/local\", to: :handle_local\n\n  def handle_local(conn, _opts), do: send_resp(conn, 200, \"hi\")\nend\n```\n\nAt module compile time the router's `__before_compile__` macro tries to call `:handle_local.init([])`, which raises `UndefinedFunctionError` because `:handle_local` is an atom, not a module.\n\n## Expected behavior\n\n`match` (and any route macro that ultimately routes through `compile_route_to`) should accept the same function-plug shape `forward` already accepts: if `to:` is an atom that is *not* a module name (i.e. not prefixed with `Elixir.` when atom-encoded), generate a callback that calls the function directly on the router module — `unquote(target)(conn, opts)` — instead of treating it as a module plug.\n\nModule-plug behavior (`init/1` + `call/2`, both compile-time and runtime init modes) must stay unchanged.\n\n## Acceptance\n\n- `match \"/p\", to: :local_fun` compiles and dispatches by invoking `local_fun(conn, opts)` on the router module.\n- The `init_opts:` and `private:` options keep working for function-plug `match` targets, just like they do for function-plug `forward` targets.\n- Module-plug `to:` (the common case) continues to use `init/1` + `call/2` exactly as today, including the existing `:runtime` vs compile-time init_mode handling.\n- The fix lives in `lib/plug/router.ex`; do not change `test/`."
+  ,
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/router_test.exs", "line": 595, "name": "matches to a function plug"},
+    {"file": "test/plug/router_test.exs", "line": 606, "name": "matches to a function plug with options"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/router_test.exs", "line": 584, "name": "forwards to a function plug"},
+    {"file": "test/plug/router_test.exs", "line": 589, "name": "forwards to a function plug with options"}
+  ],
+  "pass_to_pass_rationale": "The pre-existing function-plug forward tests cover the same compile_route_to dispatch the fix touches. The fix splits one if/else into a 3-arm case; if the new clauses misorder, the existing forward-to-function tests will regress.",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "medium",
+  "tags": ["plug", "router", "macros", "real-repo"],
+  "fixture_base_path": "repo"
+}
