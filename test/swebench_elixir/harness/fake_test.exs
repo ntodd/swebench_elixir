@@ -1,10 +1,12 @@
 defmodule SwebenchElixir.Harness.FakeTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   alias SwebenchElixir.{Instance, ModelConfig, RunConfig}
   alias SwebenchElixir.Harness.Fake
 
   setup do
+    Fake.clear()
+
     instance =
       Instance.new(%{
         instance_id: "demo-001",
@@ -21,11 +23,12 @@ defmodule SwebenchElixir.Harness.FakeTest do
       })
 
     model = ModelConfig.new(%{provider: "fake", model_id: "fake-1"})
+    other_model = ModelConfig.new(%{provider: "fake", model_id: "fake-2"})
     run_config = RunConfig.new(%{workdir: "/tmp/demo"})
-    {:ok, instance: instance, model: model, run_config: run_config}
+    {:ok, instance: instance, model: model, other_model: other_model, run_config: run_config}
   end
 
-  test "identifier includes a version", %{} do
+  test "identifier includes a version" do
     assert Fake.identifier() =~ "fake"
   end
 
@@ -33,24 +36,50 @@ defmodule SwebenchElixir.Harness.FakeTest do
     assert Fake.preflight(model) == :ok
   end
 
-  test "run/3 returns the patch registered for the instance",
-       %{instance: instance, model: model, run_config: run_config} do
-    Fake.register(instance.instance_id, "diff --git a/lib/x.ex foo")
-    assert {:ok, result} = Fake.run(instance, model, run_config)
-    assert result.model_patch == "diff --git a/lib/x.ex foo"
-    assert result.iterations > 0
+  test "instance-level register applies to any model", %{
+    instance: i,
+    model: m,
+    run_config: rc
+  } do
+    Fake.register(i.instance_id, "instance-level-patch")
+    assert {:ok, %{model_patch: "instance-level-patch"}} = Fake.run(i, m, rc)
   end
 
-  test "run/3 falls back to the gold patch when nothing is registered",
-       %{instance: instance, model: model, run_config: run_config} do
-    Fake.clear()
-    assert {:ok, result} = Fake.run(instance, model, run_config)
-    assert result.model_patch == instance.gold_patch
+  test "(instance_id, model_id) register overrides instance-level", %{
+    instance: i,
+    model: m,
+    other_model: m2,
+    run_config: rc
+  } do
+    Fake.register(i.instance_id, "general")
+    Fake.register({i.instance_id, m.model_id}, "specific")
+
+    assert {:ok, %{model_patch: "specific"}} = Fake.run(i, m, rc)
+    assert {:ok, %{model_patch: "general"}} = Fake.run(i, m2, rc)
   end
 
-  test "run/3 can be told to fail",
-       %{instance: instance, model: model, run_config: run_config} do
-    Fake.register_error(instance.instance_id, :boom)
-    assert {:error, :boom} = Fake.run(instance, model, run_config)
+  test "falls back to the gold patch when nothing is registered", %{
+    instance: i,
+    model: m,
+    run_config: rc
+  } do
+    assert {:ok, %{model_patch: patch}} = Fake.run(i, m, rc)
+    assert patch == i.gold_patch
+  end
+
+  test "register_error returns the error", %{instance: i, model: m, run_config: rc} do
+    Fake.register_error(i.instance_id, :boom)
+    assert {:error, :boom} = Fake.run(i, m, rc)
+  end
+
+  test "model-specific error only affects that model", %{
+    instance: i,
+    model: m,
+    other_model: m2,
+    run_config: rc
+  } do
+    Fake.register_error({i.instance_id, m.model_id}, :only_m)
+    assert {:error, :only_m} = Fake.run(i, m, rc)
+    assert {:ok, _} = Fake.run(i, m2, rc)
   end
 end

@@ -34,8 +34,14 @@ defmodule SwebenchElixir.ModelConfig do
 
   defp normalize(attrs) do
     Map.new(attrs, fn
-      {k, v} when is_binary(k) -> {String.to_atom(k), v}
+      {k, v} when is_binary(k) -> {safe_atom(k), v}
       {k, v} -> {k, v}
     end)
+  end
+
+  defp safe_atom(s) when is_binary(s) do
+    String.to_existing_atom(s)
+  rescue
+    ArgumentError -> :__unknown__
   end
 end

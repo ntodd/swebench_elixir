@@ -1,12 +1,14 @@
 defmodule SwebenchElixir.Harness.Fake do
   @moduledoc """
-  In-memory test harness. Returns canned patches keyed by `instance_id`,
-  or falls back to the instance's gold patch. Lets us drive the orchestrator,
-  grader, and result store without spinning up Docker or hitting an API.
+  In-memory test harness. Returns canned patches keyed by `{instance_id, model_id}`
+  (or a global default per instance), or falls back to the instance's gold patch.
+  Lets us drive the orchestrator, grader, and result store without spinning up
+  Docker or hitting an API.
 
   Backed by a singleton `Agent` so registrations survive across modules in a
-  single test process tree. Tests in different files should not assume isolation;
-  register fresh entries (or `clear/0`) at the start of each test.
+  single test process tree. Concurrent test runs share state — register fresh
+  entries (or `clear/0`) at the start of each test, and prefer keying by
+  `(instance_id, model_id)` when more than one model uses the same Fake.
   """
 
   @behaviour SwebenchElixir.Harness
@@ -31,17 +33,19 @@ defmodule SwebenchElixir.Harness.Fake do
   def preflight(_model_config), do: :ok
 
   @impl true
-  def run(instance, _model_config, _run_config) do
+  def run(instance, model_config, _run_config) do
     ensure_started()
 
     state = Agent.get(agent_name(), & &1)
+    key = {instance.instance_id, model_config.model_id}
+    instance_key = instance.instance_id
 
     cond do
-      Map.has_key?(state.errors, instance.instance_id) ->
-        {:error, Map.fetch!(state.errors, instance.instance_id)}
+      err = state.errors[key] || state.errors[instance_key] ->
+        {:error, err}
 
       true ->
-        patch = Map.get(state.patches, instance.instance_id, instance.gold_patch)
+        patch = state.patches[key] || state.patches[instance_key] || instance.gold_patch
 
         {:ok,
          RunResult.new(%{
@@ -56,21 +60,27 @@ defmodule SwebenchElixir.Harness.Fake do
     end
   end
 
-  @doc "Register a canned patch for a given instance_id."
-  def register(instance_id, patch) when is_binary(instance_id) and is_binary(patch) do
+  @doc """
+  Register a canned patch. `key` is either an `instance_id` string (matches any
+  model on that instance) or a `{instance_id, model_id}` tuple (specific match).
+  """
+  @spec register(String.t() | {String.t(), String.t()}, String.t()) :: :ok
+  def register(key, patch) when is_binary(patch) do
     ensure_started()
-    Agent.update(agent_name(), fn s -> put_in(s.patches[instance_id], patch) end)
+    Agent.update(agent_name(), fn s -> put_in(s.patches[key], patch) end)
     :ok
   end
 
-  @doc "Register that an instance should fail with the given reason."
-  def register_error(instance_id, reason) when is_binary(instance_id) do
+  @doc "Register that a key should fail with the given reason."
+  @spec register_error(String.t() | {String.t(), String.t()}, term()) :: :ok
+  def register_error(key, reason) do
     ensure_started()
-    Agent.update(agent_name(), fn s -> put_in(s.errors[instance_id], reason) end)
+    Agent.update(agent_name(), fn s -> put_in(s.errors[key], reason) end)
     :ok
   end
 
   @doc "Reset all registrations."
+  @spec clear() :: :ok
   def clear do
     ensure_started()
     Agent.update(agent_name(), fn _ -> %{patches: %{}, errors: %{}} end)

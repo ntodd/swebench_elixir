@@ -1,0 +1,395 @@
+defmodule SwebenchElixir.Harness.Pi do
+  @moduledoc """
+  `SwebenchElixir.Harness` adapter for the [Pi coding agent](https://github.com/earendil-works/pi-mono).
+
+  ## Execution model
+
+  Pi is invoked as a subprocess outside the evaluation container, with the
+  repo worktree visible to it as a plain directory. For v1 fixtures we run
+  fully host-side — the worktree is a temp dir copied from the instance's
+  `fixture_base_path` and Pi's built-in `bash` tool executes against the host.
+
+  For real Elixir repos (v1 production target, plan §8.2) the same Pi
+  invocation gets composed with a host-side mount of the worktree into a
+  per-evaluation Docker container plus a Pi extension that wraps the `bash`
+  tool to `docker exec <eval-container>`. That extension lives outside this
+  adapter — see the §5.6 Pi spike notes — and slots in via the
+  `:pi_extensions` config without changing this module's contract.
+
+  Either way, this adapter is **phase 1** of the two-phase agent/grading
+  separation. The hidden test patch is never on disk in the worktree Pi
+  sees; only `Grader.grade/2` materializes it, in a fresh worktree, after
+  this adapter returns.
+
+  ## Diff extraction
+
+  The candidate patch is extracted by `git diff` against a stable ref
+  (`refs/swebench/base`) that this adapter pins right after the base
+  worktree is committed. Diffing against a ref (rather than `HEAD`) means
+  the candidate patch is still captured even if the agent commits its own
+  changes during the run. `git add -N` is run first so files Pi created
+  (rather than edited) also show up in the diff. Build and dep directories
+  are excluded so the diff stays focused on source changes.
+
+  We deliberately do *not* trust patch output from Pi's trace; the
+  filesystem state Pi leaves behind is the source of truth.
+
+  ## Live introspection
+
+  The Pi subprocess is spawned through a `Port`, and its `--mode json` event
+  stream is tee'd to `<run_config.workdir>/trace.jsonl` as bytes arrive. The
+  trace path is also recorded in `RunResult.trace_path` for the persisted
+  `RunRecord`. Use `scripts/watch.sh` to follow an in-flight run in real time.
+  Note: Pi is Node-based so its stdout to a pipe is block-buffered — events
+  arrive in chunks, not strictly one-by-one.
+
+  ## Testing
+
+  All tests inject `SwebenchElixir.Harness.PiRunner.Stub` via the
+  `:swebench_elixir, :pi_runner` config key, so no API keys or network
+  access are required to exercise the adapter end-to-end.
+  """
+
+  @behaviour SwebenchElixir.Harness
+
+  alias SwebenchElixir.{Instance, RunResult}
+
+  @version "0.75.5"
+  @json_event_split ~r/\n/
+
+  @impl true
+  def identifier, do: "pi-coding-agent@#{@version}"
+
+  @impl true
+  def preflight(model_config) do
+    with :ok <- check_pi_version(),
+         :ok <- check_provider_credentials(model_config) do
+      :ok
+    end
+  end
+
+  defp check_pi_version do
+    case runner().version() do
+      {:ok, v} ->
+        if String.contains?(v, @version),
+          do: :ok,
+          else: {:error, {:pi_version_mismatch, expected: @version, got: v}}
+
+      {:error, reason} ->
+        {:error, {:pi_unavailable, reason}}
+    end
+  end
+
+  defp check_provider_credentials(model_config) do
+    case env_var_for_provider(model_config.provider) do
+      nil ->
+        # Unknown provider — defer to Pi's own auth resolution.
+        :ok
+
+      var ->
+        case System.get_env(var) do
+          nil -> {:error, {:missing_env_var, var, for_provider: model_config.provider}}
+          "" -> {:error, {:missing_env_var, var, for_provider: model_config.provider}}
+          _ -> :ok
+        end
+    end
+  end
+
+  @doc false
+  @spec env_var_for_provider(String.t()) :: String.t() | nil
+  def env_var_for_provider(provider) do
+    case provider do
+      "anthropic" -> "ANTHROPIC_API_KEY"
+      "openai" -> "OPENAI_API_KEY"
+      "google" -> "GEMINI_API_KEY"
+      "deepseek" -> "DEEPSEEK_API_KEY"
+      "openrouter" -> "OPENROUTER_API_KEY"
+      "xai" -> "XAI_API_KEY"
+      "mistral" -> "MISTRAL_API_KEY"
+      "groq" -> "GROQ_API_KEY"
+      _ -> nil
+    end
+  end
+
+  @impl true
+  def run(%Instance{} = instance, model_config, run_config) do
+    started_at = monotonic_now_ms()
+
+    with {:ok, workdir} <- setup_worktree(instance, run_config),
+         trace_path = Path.join(run_config.workdir, "trace.jsonl"),
+         {:ok, raw_result} <- invoke_pi(instance, model_config, run_config, workdir, trace_path),
+         :ok <- ensure_pi_exited_cleanly(raw_result),
+         {:ok, diff} <- compute_diff(workdir, raw_result) do
+      finished_at = monotonic_now_ms()
+      trace = parse_trace(raw_result.stdout)
+
+      {:ok,
+       RunResult.new(%{
+         model_patch: diff,
+         trace_path: Map.get(raw_result, :trace_path, trace_path),
+         wall_clock_seconds: (finished_at - started_at) / 1000,
+         iterations: count_iterations(trace),
+         tokens_input: 0,
+         tokens_output: 0,
+         api_cost_usd: 0.0,
+         stop_reason: stop_reason_from(raw_result),
+         raw_stdout: raw_result.stdout,
+         raw_stderr: raw_result.stderr
+       })}
+    end
+  end
+
+  defp ensure_pi_exited_cleanly(%{exit_code: 0}), do: :ok
+
+  defp ensure_pi_exited_cleanly(%{exit_code: code, stdout: stdout, stderr: stderr}) do
+    {:error, {:pi_nonzero_exit, code, snippet(stdout), snippet(stderr)}}
+  end
+
+  # Keep error tails short so they don't dominate the persisted record.
+  defp snippet(nil), do: nil
+  defp snippet(""), do: nil
+
+  defp snippet(s) when is_binary(s) do
+    s |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
+  end
+
+  # Directories that must never bleed from the fixture base into a fresh
+  # worktree. Pi may write its own `.expert/` LSP cache and `mix` may have
+  # left `_build/` or `deps/` lying around in the fixture from a prior run.
+  @worktree_excludes [".expert", "_build", "deps", ".swebench-cache"]
+
+  defp setup_worktree(instance, run_config) do
+    case instance.fixture_base_path do
+      nil ->
+        {:error, :no_fixture_base_path}
+
+      base ->
+        unless File.dir?(base) do
+          throw({:bad_fixture_base, base})
+        end
+
+        workdir = Path.join(run_config.workdir, "pi-#{instance.instance_id}")
+        File.mkdir_p!(workdir)
+        copy_clean!(base, workdir)
+        init_git!(workdir)
+        {:ok, workdir}
+    end
+  end
+
+  defp copy_clean!(src, dst) do
+    src
+    |> File.ls!()
+    |> Enum.reject(&(&1 in @worktree_excludes))
+    |> Enum.each(fn entry ->
+      File.cp_r!(Path.join(src, entry), Path.join(dst, entry))
+    end)
+  end
+
+  @base_ref "refs/swebench/base"
+
+  defp init_git!(dir) do
+    {_, 0} =
+      System.cmd("git", ["init", "-q"], cd: dir, stderr_to_stdout: true, env: git_env())
+
+    {_, 0} =
+      System.cmd("git", ["config", "user.email", "pi@swebench.local"], cd: dir, env: git_env())
+
+    {_, 0} = System.cmd("git", ["config", "user.name", "pi"], cd: dir, env: git_env())
+    {_, 0} = System.cmd("git", ["add", "-A"], cd: dir, env: git_env())
+
+    {_, 0} =
+      System.cmd("git", ["commit", "-q", "-m", "base"],
+        cd: dir,
+        stderr_to_stdout: true,
+        env: git_env()
+      )
+
+    # Pin a stable ref so we can diff against it even if the agent commits.
+    {_, 0} =
+      System.cmd("git", ["update-ref", @base_ref, "HEAD"],
+        cd: dir,
+        stderr_to_stdout: true,
+        env: git_env()
+      )
+
+    :ok
+  end
+
+  defp git_env do
+    [
+      {"PATH", System.get_env("PATH")},
+      {"HOME", System.get_env("HOME") || "/tmp"},
+      {"GIT_TERMINAL_PROMPT", "0"}
+    ]
+  end
+
+  defp invoke_pi(instance, model_config, run_config, workdir, trace_path) do
+    args = base_args(model_config)
+    prompt = build_prompt(instance)
+
+    env =
+      (provider_env(model_config) ++
+         [
+           {"PATH", System.get_env("PATH")},
+           {"HOME", System.get_env("HOME") || workdir},
+           {"PI_OFFLINE", System.get_env("PI_OFFLINE")},
+           # Best-effort flush hints for Node-based subprocesses. Pi is TypeScript
+           # so its stdout is block-buffered when written to a pipe; these env vars
+           # don't fix that fully, but disabling color reduces buffering artifacts.
+           {"NO_COLOR", "1"},
+           {"FORCE_COLOR", "0"}
+         ])
+      |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+
+    opts = %{
+      cwd: workdir,
+      env: env,
+      timeout_ms: run_config.wall_clock_seconds * 1000,
+      trace_path: trace_path
+    }
+
+    runner().run_session(args, prompt, opts)
+  end
+
+  @doc """
+  Build the Pi CLI arguments for a given model config.
+
+  Discovery-disabling flags (`-nc`, `-ns`, `-ne`, `-np`) and `--no-session`
+  are non-negotiable for benchmark fairness — they prevent local AGENTS.md,
+  extensions, skills, prompt templates, and session reuse from leaking
+  per-environment behaviour into the run (plan §5.4).
+  """
+  @spec base_args(SwebenchElixir.ModelConfig.t()) :: [String.t()]
+  def base_args(model_config) do
+    [
+      "--provider",
+      model_config.provider,
+      "--model",
+      model_config.model_id,
+      "-p",
+      "--no-session",
+      "-nc",
+      "-ns",
+      "-ne",
+      "-np",
+      "--mode",
+      "json"
+    ]
+  end
+
+  @doc """
+  Build the user-facing prompt the agent sees. Tells the agent to fix the
+  bug described by `instance`, restricts edits to `lib/`, and warns that
+  passing the visible tests is necessary but not sufficient (hidden tests
+  exist).
+  """
+  @spec build_prompt(SwebenchElixir.Instance.t()) :: String.t()
+  def build_prompt(%Instance{} = instance) do
+    """
+    You are fixing a bug in an Elixir codebase.
+
+    Read the relevant files, edit `lib/` source code, and run `mix test` to
+    verify nothing existing regresses. Do NOT modify any files under `test/` —
+    the test suite is the contract you must satisfy, including hidden tests
+    that the grader will run against your patch after you finish. Your job is
+    to make the code match the behavior described in the issue below.
+
+    Even if `mix test` passes immediately, the existing tests do not cover the
+    bug — you still need to read the issue and implement the fix. Do not
+    declare success without changing source code.
+
+    When you are done, exit. Do not summarize.
+
+    --- ISSUE: #{instance.issue_title} ---
+
+    #{instance.issue_body}
+    """
+    |> String.trim()
+  end
+
+  @doc """
+  Translate the model config's provider into the env-var pair Pi expects.
+  Unknown providers fall back to no env injection — Pi will use its own auth
+  resolution (auth.json, OAuth tokens, etc.).
+  """
+  @spec provider_env(SwebenchElixir.ModelConfig.t()) :: [{String.t(), String.t()}]
+  def provider_env(model_config) do
+    case model_config.provider do
+      "anthropic" -> [{"ANTHROPIC_API_KEY", System.get_env("ANTHROPIC_API_KEY")}]
+      "openai" -> [{"OPENAI_API_KEY", System.get_env("OPENAI_API_KEY")}]
+      "google" -> [{"GEMINI_API_KEY", System.get_env("GEMINI_API_KEY")}]
+      "deepseek" -> [{"DEEPSEEK_API_KEY", System.get_env("DEEPSEEK_API_KEY")}]
+      "openrouter" -> [{"OPENROUTER_API_KEY", System.get_env("OPENROUTER_API_KEY")}]
+      "xai" -> [{"XAI_API_KEY", System.get_env("XAI_API_KEY")}]
+      "mistral" -> [{"MISTRAL_API_KEY", System.get_env("MISTRAL_API_KEY")}]
+      "groq" -> [{"GROQ_API_KEY", System.get_env("GROQ_API_KEY")}]
+      _ -> []
+    end
+    |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+  end
+
+  defp compute_diff(workdir, _raw_result) do
+    # Stage untracked files as "intent to add" so they show up in the diff,
+    # then diff against the immutable base ref (not HEAD, in case the agent
+    # committed). Exclude common build artifacts so the diff isn't enormous.
+    {_, _} =
+      System.cmd("git", ["add", "-N", "."],
+        cd: workdir,
+        stderr_to_stdout: true,
+        env: git_env()
+      )
+
+    case System.cmd(
+           "git",
+           [
+             "diff",
+             "--no-color",
+             @base_ref,
+             "--",
+             ".",
+             ":(exclude)_build",
+             ":(exclude)deps",
+             ":(exclude).expert",
+             ":(exclude).swebench-cache"
+           ],
+           cd: workdir,
+           stderr_to_stdout: true,
+           env: git_env()
+         ) do
+      {out, 0} -> {:ok, out}
+      {out, code} -> {:error, {:git_diff_failed, code, out}}
+    end
+  end
+
+  defp parse_trace(stdout) when is_binary(stdout) do
+    stdout
+    |> String.split(@json_event_split)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.map(&safe_decode/1)
+    |> Enum.reject(&is_nil/1)
+  end
+
+  defp safe_decode(line) do
+    case Jason.decode(line) do
+      {:ok, m} -> m
+      _ -> nil
+    end
+  end
+
+  defp count_iterations(events) do
+    Enum.count(events, fn ev -> ev["type"] == "turn_end" end)
+  end
+
+  defp stop_reason_from(%{exit_code: 0}), do: :ok
+  defp stop_reason_from(%{exit_code: code}), do: {:nonzero_exit, code}
+
+  defp runner do
+    Application.get_env(
+      :swebench_elixir,
+      :pi_runner,
+      SwebenchElixir.Harness.PiRunner.System
+    )
+  end
+
+  defp monotonic_now_ms, do: System.monotonic_time(:millisecond)
+end

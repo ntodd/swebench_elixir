@@ -1,1 +1,0 @@
-{application,demo,[{modules,['Elixir.Demo']},{optional_applications,[]},{applications,[kernel,stdlib,elixir,logger]},{description,"demo"},{registered,[]},{vsn,"0.1.0"}]}.

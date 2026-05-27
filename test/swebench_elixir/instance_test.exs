@@ -55,6 +55,7 @@ defmodule SwebenchElixir.InstanceTest do
 
   test "new/1 raises if required keys missing" do
     assert_raise KeyError, fn -> Instance.new(%{}) end
+
     assert_raise ArgumentError, fn ->
       Instance.new(%{fail_to_pass: [], pass_to_pass: []})
     end

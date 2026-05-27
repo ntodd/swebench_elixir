@@ -112,7 +112,11 @@ defmodule SwebenchElixir.Grader do
         grade =
           case role do
             :candidate ->
-              %{grade | checks: %{grade.checks | patch_applies: false}, error: {:patch_failed, code}}
+              %{
+                grade
+                | checks: %{grade.checks | patch_applies: false},
+                  error: {:patch_failed, code}
+              }
 
             :test ->
               %{grade | error: {:test_patch_failed, code}}
@@ -190,7 +194,16 @@ defmodule SwebenchElixir.Grader do
   defp run_cmd(cmd, args, cd, timeout_ms) do
     task =
       Task.async(fn ->
-        System.cmd(cmd, args, cd: cd, stderr_to_stdout: false, env: env_for_subprocess())
+        # stderr_to_stdout: true merges streams so we don't lose error context.
+        # The "right" fix for the timeout case is process-group kill (or Docker
+        # container teardown); for v1 fixture grading, :brutal_kill is good
+        # enough — mix test on the fixture has no long-lived children that
+        # would survive the SIGKILL of the immediate child.
+        System.cmd(cmd, args,
+          cd: cd,
+          stderr_to_stdout: true,
+          env: env_for_subprocess(cd)
+        )
       end)
 
     case Task.yield(task, timeout_ms) || Task.shutdown(task, :brutal_kill) do
@@ -203,12 +216,20 @@ defmodule SwebenchElixir.Grader do
       {:error, :enoent, "", Exception.message(e)}
   end
 
-  defp env_for_subprocess do
-    # Forward the existing PATH so mix/elixir resolve; clear MIX_ENV / MIX_HOME
-    # so the child build has its own cache, not the parent's.
+  defp env_for_subprocess(workdir) do
+    # Per-grade isolation: each grade gets its own MIX_HOME / HEX_HOME /
+    # REBAR_CACHE_DIR inside the workdir so concurrent grades can't corrupt
+    # each other's mix archive or hex cache.
+    cache_root = Path.join(workdir, ".swebench-cache")
+    File.mkdir_p!(cache_root)
+
     [
       {"PATH", System.get_env("PATH")},
-      {"HOME", System.get_env("HOME")},
+      # HOME pointed at the workdir cache prevents leakage into ~/.mix etc.
+      {"HOME", cache_root},
+      {"MIX_HOME", Path.join(cache_root, "mix")},
+      {"HEX_HOME", Path.join(cache_root, "hex")},
+      {"REBAR_CACHE_DIR", Path.join(cache_root, "rebar3")},
       {"MIX_ENV", "test"},
       # Don't inherit parent's quiet/CI flags.
       {"CI", nil}

@@ -22,3 +22,13 @@ erl_crash.dump
 # Ignore package tarball (built via "mix hex.build").
 swebench_elixir-*.tar
 
+# Generated artifacts inside benchmark fixture worktrees. Pi writes .expert/
+# on Elixir projects; mix writes _build/ and deps/. Keep the canonical fixture
+# directories pristine.
+priv/fixtures/**/_build/
+priv/fixtures/**/.expert/
+priv/fixtures/**/deps/
+
+# Local benchmark results dir (when --results-root is the default).
+/results/
+

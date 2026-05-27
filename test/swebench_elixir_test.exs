@@ -1,8 +1,7 @@
 defmodule SwebenchElixirTest do
   use ExUnit.Case
-  doctest SwebenchElixir
 
-  test "greets the world" do
-    assert SwebenchElixir.hello() == :world
+  test "exposes a schema version" do
+    assert SwebenchElixir.schema_version() =~ ~r/^\d+\.\d+\.\d+$/
   end
 end
