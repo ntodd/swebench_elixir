@@ -5,7 +5,7 @@
   "source_pr": 1240,
   "issue_title": "Wrong editor links when running inside a container",
   "issue_body": "When running inside a Docker container, the path used to generate [editor links](https://hexdocs.pm/plug/Plug.Debugger.html#module-links-to-the-text-editor) to a file looks like this:\n\n```\n/app/path/to/file.ex\n```\n\nThe file is actually located on my system under:\n\n```\n/Users/Phil/Documents/Code/myproject/path/to/file.ex\n```\n\nSo all generated links by `Plug.Debugger` are broken in my editor. I have not found a way to customise the root path.\n\n### Possible solution: ENV variable\n\nMaybe introduce a new ENV like `PLUG_EDITOR_ROOT` which could be set to `/Users/Phil/Documents/Code/myproject` in this case. By default the previous behaviour is used. Would be non breaking.\n\n### Possible solution: Placeholder\n\nIntroduce a third placeholder like `__ROOT__` which is set to `/app/` (previous behaviour) and can be omitted:\n\n```\nvscode://file/__ROOT__/__FILE__:__LINE__\n```\n\n```\nvscode://file//Users/Phil/Documents/Code/myproject/__FILE__:__LINE__\n```\n\nThis would be a breaking change.\n\n---\n\nI would be happy to discuss a solution and can also try to provide a PR.",
-  "hints_text": "",
+  "hints_text": "The accepted fix adds a `__RELATIVEFILE__` placeholder. It resolves to the project-relative path from the stack frame (e.g. `lib/plug/conn.ex`); `__FILE__` keeps its existing absolute-path behavior.",
   "gold_patch_path": "gold.patch",
   "test_patch_path": "test.patch",
   "fail_to_pass": [

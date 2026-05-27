@@ -97,6 +97,22 @@ defmodule SwebenchElixir.Harness.PiTest do
       assert prompt =~ ~r/test\//
       assert prompt =~ "hidden tests"
     end
+
+    test "omits HINTS section when hints_text is empty", %{instance: instance} do
+      refute Pi.build_prompt(%{instance | hints_text: ""}) =~ "HINTS"
+      refute Pi.build_prompt(%{instance | hints_text: "   \n  "}) =~ "HINTS"
+    end
+
+    test "appends HINTS section when hints_text is present", %{instance: instance} do
+      hints = "Use `:logger_metadata_key` as the option name."
+      prompt = Pi.build_prompt(%{instance | hints_text: hints})
+      assert prompt =~ "--- HINTS ---"
+      assert prompt =~ hints
+
+      {issue_pos, _} = :binary.match(prompt, instance.issue_body)
+      {hints_pos, _} = :binary.match(prompt, "--- HINTS ---")
+      assert hints_pos > issue_pos
+    end
   end
 
   describe "provider_env/1" do

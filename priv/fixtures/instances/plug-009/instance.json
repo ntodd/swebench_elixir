@@ -5,7 +5,7 @@
   "source_pr": 1098,
   "issue_title": "Plug.Static.InvalidPathError, no debugging information provided",
   "issue_body": "Hello,\nWe have a reccuring error catched by our Sentry, with `Plug.Static` raising a `Plug.Static.InvalidPathError`.\nUnfortunately, in the stack information given, the URL at the origin of the problematic request is not specified, making it difficult to understand what is happening.\n\nIs there a way I'm missing to get this information?\nShould the error be enriched with some information about the static asset being requested?\nThanks",
-  "hints_text": "",
+  "hints_text": "The path should appear in the exception's `Exception.message/1` output as `\"invalid path for static asset: <request_path>\"` — append `conn.request_path` onto the existing message string, separated by `\": \"`. Do not add a new struct field; the message text is the contract.",
   "gold_patch_path": "gold.patch",
   "test_patch_path": "test.patch",
   "fail_to_pass": [

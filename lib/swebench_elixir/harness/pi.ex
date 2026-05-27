@@ -316,7 +316,9 @@ defmodule SwebenchElixir.Harness.Pi do
   Build the user-facing prompt the agent sees. Tells the agent to fix the
   bug described by `instance`, restricts edits to `lib/`, and warns that
   passing the visible tests is necessary but not sufficient (hidden tests
-  exist).
+  exist). If `instance.hints_text` is non-empty, it is appended as a
+  `--- HINTS ---` section after the issue — used sparingly to disambiguate
+  API-surface choices the issue body leaves underspecified.
   """
   @spec build_prompt(SwebenchElixir.Instance.t()) :: String.t()
   def build_prompt(%Instance{} = instance) do
@@ -337,10 +339,19 @@ defmodule SwebenchElixir.Harness.Pi do
 
     --- ISSUE: #{instance.issue_title} ---
 
-    #{instance.issue_body}
+    #{instance.issue_body}#{hints_section(instance)}
     """
     |> String.trim()
   end
+
+  defp hints_section(%Instance{hints_text: hints}) when is_binary(hints) do
+    case String.trim(hints) do
+      "" -> ""
+      trimmed -> "\n\n--- HINTS ---\n\n" <> trimmed
+    end
+  end
+
+  defp hints_section(_), do: ""
 
   @doc """
   Translate the model config's provider into the env-var pair Pi expects.
