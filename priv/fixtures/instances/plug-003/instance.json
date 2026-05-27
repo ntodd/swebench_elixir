@@ -1,0 +1,27 @@
+{
+  "instance_id": "plug-003",
+  "repo": "elixir-plug/plug",
+  "base_commit": "73092587c81488b5dfa09a17f62e734a688ab2b6",
+  "issue_title": "Plug.Conn.put_resp_cookie/4 stores nil max_age literally, crashing fetch_cookies",
+  "issue_body": "## Problem\n\n`Plug.Conn.put_resp_cookie/4` accepts a `:max_age` option. The intent is that callers can override the 24-hour default by passing an integer. The implementation reads the option with `Keyword.get(opts, :max_age, 86400)`, which uses `86400` as the default only when the key is *absent* — if a caller explicitly passes `max_age: nil` (a perfectly natural shape when the value is derived from another option), `Keyword.get/3` returns `nil`.\n\nThat `nil` flows through to the signed/encrypted cookie machinery in `Plug.Crypto`, which eventually tries `max_age * 1000` to convert seconds to milliseconds. That arithmetic on `nil` crashes the request with `(ArithmeticError) bad argument in arithmetic expression: nil * 1000` when the cookie is later read.\n\n## Reproduction\n\n```elixir\nconn\n|> put_resp_cookie(\"foo\", {:signed, :cookie}, sign: true, max_age: nil)\n|> send_resp(200, \"OK\")\n\n# later, when the cookie is parsed:\n# ** (ArithmeticError) bad argument in arithmetic expression: nil * 1000\n#   (plug_crypto 2.0.0) lib/plug/crypto.ex:348: Plug.Crypto.expired?/2\n```\n\n## Expected behavior\n\nPassing `max_age: nil` should behave the same as omitting the option entirely: the cookie gets the default 24-hour max-age and round-trips successfully.\n\n## Acceptance\n\n- `put_resp_cookie(conn, \"foo\", val, sign: true, max_age: nil)` produces a cookie that can be read back via `fetch_cookies(signed: [\"foo\"])`.\n- All other `put_resp_cookie/4` behavior (explicit integer max_age, default max_age, secure flag, raises on oversize) is unchanged.\n- The fix lives in `lib/plug/conn.ex`; do not change `test/`."
+  ,
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/conn_test.exs", "line": 1218, "name": "put_resp_cookie/4 with sign: true and max_age: nil"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/conn_test.exs", "line": 978, "name": "put_resp_cookie/4 and delete_resp_cookie/3"},
+    {"file": "test/plug/conn_test.exs", "line": 1146, "name": "put_resp_cookie/4 with sign: true"},
+    {"file": "test/plug/conn_test.exs", "line": 1202, "name": "put_resp_cookie/4 with sign: true and max_age: 0"}
+  ],
+  "pass_to_pass_rationale": "Selected pre-existing tests covering the same put_resp_cookie/4 + max_age + signing surface the fix touches: the basic put/delete happy path, the signed-cookie happy path (max_age unset → default), and the explicit max_age: 0 boundary case (which exercises the same Keyword.get path the fix modifies).",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "easy",
+  "tags": ["plug", "conn", "cookies", "real-repo"],
+  "fixture_base_path": "repo"
+}
