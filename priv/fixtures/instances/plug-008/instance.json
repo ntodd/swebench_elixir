@@ -1,0 +1,28 @@
+{
+  "instance_id": "plug-008",
+  "repo": "elixir-plug/plug",
+  "base_commit": "64d94367baa29a0477e498ce6301408108890158",
+  "issue_title": "Plug.Test.conn/3 leaves conn.query_params as %Plug.Conn.Unfetched{} even when the query string is known",
+  "issue_body": "## Problem\n\n`Plug.Test.conn/3` already knows the request's query string at construction time (it parses it from the URI and merges any keyword/map params for GET/HEAD requests into a final query string it stores in `conn.query_string`). It populates `conn.params` from that merged set, but it leaves `conn.query_params` as `%Plug.Conn.Unfetched{aspect: :query_params}` — the placeholder meaning \"someone hasn't called `fetch_query_params` yet\".\n\nThat's misleading in tests:\n\n- Code under test that branches on `conn.query_params` (very common in controllers) sees the Unfetched struct instead of the data the test author obviously expected to be there.\n- It diverges from `conn.body_params`/`conn.params`, which `Plug.Test.conn/3` *does* populate when it has the data.\n- It forces every test that touches query params to remember to call `fetch_query_params/1`, even though the test built the conn with a query string moments earlier.\n\n## Expected behavior\n\nWhen `Plug.Test.conn/3` knows the query string (which is always — it computed `conn.query_string` itself), it should populate `conn.query_params` with the parsed map at the same time:\n\n- For GET/HEAD requests where params are passed as a keyword or map, `conn.query_params` is the same as `conn.params`.\n- For POST/PUT requests where the URI carries a query string and params are submitted as body params, `conn.query_params` reflects *just* the URI's query string (not body params).\n- For requests with no query string and no GET/HEAD params, `conn.query_params` is `%{}`.\n- For requests built with a raw binary body or `nil`, `conn.query_params` remains `%Plug.Conn.Unfetched{}` (Plug.Test has no parsed query data to populate from in those shapes; the existing convention stays).\n\nOther existing behavior (`conn.body_params`, `conn.params`, `conn.query_string`, content-type headers, etc.) is unchanged.\n\n## Acceptance\n\n- `conn(:get, \"/posts\", page: 2).query_params == %{\"page\" => \"2\"}`.\n- `conn(:post, \"/?foo=bar\", %{biz: \"baz\"}).query_params == %{\"foo\" => \"bar\"}` (just the URI query, not the body).\n- `conn(:get, \"/\", %{}).query_params == %{}`.\n- `conn(:post, \"/?foo=bar\", %{foo: \"baz\", answer: 42}).query_params == %{\"foo\" => \"bar\"}`.\n- The fix lives in `lib/plug/adapters/test/conn.ex`; do not change `test/`."
+  ,
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/adapters/test/conn_test.exs", "line": 17, "name": "custom params"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/adapters/test/conn_test.exs", "line": 65, "name": "no body or params"},
+    {"file": "test/plug/adapters/test/conn_test.exs", "line": 77, "name": "custom params sets no content-type for GET/HEAD requests"},
+    {"file": "test/plug/adapters/test/conn_test.exs", "line": 86, "name": "custom params sets content-type to multipart/mixed when content-type is not set"},
+    {"file": "test/plug/adapters/test/conn_test.exs", "line": 91, "name": "custom params does not change content-type when set"}
+  ],
+  "pass_to_pass_rationale": "Selected pre-existing tests that exercise body_or_params' other return shapes (nil, binary body, multipart) and content-type header logic. The fix changes body_or_params' return tuple shape from 5-element flat to 4-element nested, so every branch — not just the GET/HEAD-with-params one the FAIL_TO_PASS exercises — must match the new contract or these tests regress.",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "medium",
+  "tags": ["plug", "test", "adapter", "real-repo"],
+  "fixture_base_path": "repo"
+}
