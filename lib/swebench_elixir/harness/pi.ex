@@ -260,7 +260,7 @@ defmodule SwebenchElixir.Harness.Pi do
 
   defp invoke_pi(instance, model_config, run_config, workdir, trace_path) do
     args = base_args(model_config)
-    prompt = build_prompt(instance)
+    prompt = build_prompt(instance, workdir)
 
     env =
       (provider_env(model_config) ++
@@ -313,33 +313,45 @@ defmodule SwebenchElixir.Harness.Pi do
   end
 
   @doc """
-  Build the user-facing prompt the agent sees. Tells the agent to fix the
-  bug described by `instance`, restricts edits to `lib/`, and warns that
-  passing the visible tests is necessary but not sufficient (hidden tests
-  exist). If `instance.hints_text` is non-empty, it is appended as a
-  `--- HINTS ---` section after the issue — used sparingly to disambiguate
-  API-surface choices the issue body leaves underspecified.
+  Build the user-facing prompt the agent sees.
+
+  Mirrors SWE-agent's `instance_template` (the canonical Princeton/SWE-bench
+  agent prompt — `config/default.yaml` in github.com/SWE-agent/SWE-agent) so
+  results stay comparable with published Verified numbers, with two
+  intentional deviations:
+
+    * Elixir-adapted: "python code repository" → "Elixir code repository",
+      `python <filename.py>` reproducer step dropped in favor of `mix test`
+      (Elixir has no single-file reproducer norm).
+    * `<hints>` block appended when `instance.hints_text` is non-empty. The
+      upstream SWE-bench dataset has a `hints_text` field but the official
+      inference scripts do not include it; we use it sparingly to
+      disambiguate API-surface choices the issue body leaves underspecified
+      (see SWE-bench issue #133).
   """
-  @spec build_prompt(SwebenchElixir.Instance.t()) :: String.t()
-  def build_prompt(%Instance{} = instance) do
+  @spec build_prompt(SwebenchElixir.Instance.t(), Path.t()) :: String.t()
+  def build_prompt(%Instance{} = instance, working_dir) when is_binary(working_dir) do
     """
-    You are fixing a bug in an Elixir codebase.
+    <uploaded_files>
+    #{working_dir}
+    </uploaded_files>
+    I've uploaded an Elixir code repository in the directory #{working_dir}. Consider the following issue description:
 
-    Read the relevant files, edit `lib/` source code, and run `mix test` to
-    verify nothing existing regresses. Do NOT modify any files under `test/` —
-    the test suite is the contract you must satisfy, including hidden tests
-    that the grader will run against your patch after you finish. Your job is
-    to make the code match the behavior described in the issue below.
+    <pr_description>
+    #{instance.issue_title}
 
-    Even if `mix test` passes immediately, the existing tests do not cover the
-    bug — you still need to read the issue and implement the fix. Do not
-    declare success without changing source code.
-
-    When you are done, exit. Do not summarize.
-
-    --- ISSUE: #{instance.issue_title} ---
-
-    #{instance.issue_body}#{hints_section(instance)}
+    #{instance.issue_body}
+    </pr_description>
+    #{hints_section(instance)}
+    Can you help me implement the necessary changes to the repository so that the requirements specified in the <pr_description> are met?
+    I've already taken care of all changes to any of the test files described in the <pr_description>. This means you DON'T have to modify the testing logic or any of the tests in any way!
+    Your task is to make the minimal changes to non-test files in the #{working_dir} directory to ensure the <pr_description> is satisfied.
+    Follow these steps to resolve the issue:
+    1. As a first step, it might be a good idea to find and read code relevant to the <pr_description>
+    2. Edit the source code of the repo to resolve the issue
+    3. Run `mix test` using the bash tool to confirm the fix and check that nothing has regressed
+    4. Think about edgecases and make sure your fix handles them as well
+    Your thinking should be thorough and so it's fine if it's very long.
     """
     |> String.trim()
   end
@@ -347,7 +359,7 @@ defmodule SwebenchElixir.Harness.Pi do
   defp hints_section(%Instance{hints_text: hints}) when is_binary(hints) do
     case String.trim(hints) do
       "" -> ""
-      trimmed -> "\n\n--- HINTS ---\n\n" <> trimmed
+      trimmed -> "\n<hints>\n" <> trimmed <> "\n</hints>\n"
     end
   end
 

@@ -88,30 +88,36 @@ defmodule SwebenchElixir.Harness.PiTest do
     end
   end
 
-  describe "build_prompt/1" do
-    test "contains the issue title and body", %{instance: instance} do
-      prompt = Pi.build_prompt(instance)
+  describe "build_prompt/2" do
+    test "matches SWE-agent's instance_template shape", %{instance: instance} do
+      prompt = Pi.build_prompt(instance, "/tmp/work")
+
+      assert prompt =~ "<uploaded_files>\n/tmp/work\n</uploaded_files>"
+      assert prompt =~ "I've uploaded an Elixir code repository in the directory /tmp/work"
+      assert prompt =~ "<pr_description>"
+      assert prompt =~ "</pr_description>"
       assert prompt =~ instance.issue_title
       assert prompt =~ instance.issue_body
-      assert prompt =~ "Do NOT modify"
-      assert prompt =~ ~r/test\//
-      assert prompt =~ "hidden tests"
+      assert prompt =~ "I've already taken care of all changes to any of the test files"
+      assert prompt =~ "non-test files"
+      assert prompt =~ "`mix test`"
+      assert prompt =~ "Your thinking should be thorough"
     end
 
-    test "omits HINTS section when hints_text is empty", %{instance: instance} do
-      refute Pi.build_prompt(%{instance | hints_text: ""}) =~ "HINTS"
-      refute Pi.build_prompt(%{instance | hints_text: "   \n  "}) =~ "HINTS"
+    test "omits <hints> block when hints_text is empty", %{instance: instance} do
+      refute Pi.build_prompt(%{instance | hints_text: ""}, "/tmp/w") =~ "<hints>"
+      refute Pi.build_prompt(%{instance | hints_text: "   \n  "}, "/tmp/w") =~ "<hints>"
     end
 
-    test "appends HINTS section when hints_text is present", %{instance: instance} do
+    test "includes <hints> block when hints_text is present", %{instance: instance} do
       hints = "Use `:logger_metadata_key` as the option name."
-      prompt = Pi.build_prompt(%{instance | hints_text: hints})
-      assert prompt =~ "--- HINTS ---"
-      assert prompt =~ hints
+      prompt = Pi.build_prompt(%{instance | hints_text: hints}, "/tmp/w")
 
-      {issue_pos, _} = :binary.match(prompt, instance.issue_body)
-      {hints_pos, _} = :binary.match(prompt, "--- HINTS ---")
-      assert hints_pos > issue_pos
+      assert prompt =~ "<hints>\n" <> hints <> "\n</hints>"
+
+      {pr_pos, _} = :binary.match(prompt, "</pr_description>")
+      {hints_pos, _} = :binary.match(prompt, "<hints>")
+      assert hints_pos > pr_pos
     end
   end
 
