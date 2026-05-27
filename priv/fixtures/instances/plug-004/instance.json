@@ -1,0 +1,27 @@
+{
+  "instance_id": "plug-004",
+  "repo": "elixir-plug/plug",
+  "base_commit": "9f67dd924c2809ab07b4a798a3c3e718c9da4107",
+  "issue_title": "Plug.Debugger PLUG_EDITOR substitution can only emit absolute paths, breaking Docker / remote-edit setups",
+  "issue_body": "## Problem\n\nWhen `PLUG_EDITOR` is configured, `Plug.Debugger` renders \"open this stack frame in my editor\" links by substituting `__FILE__` and `__LINE__` placeholders in the URL template. `__FILE__` is replaced with `Path.expand(file)` — the absolute path on the machine running the application.\n\nThat's the wrong answer in any setup where the editor doesn't share a filesystem with the running app:\n\n- The app runs inside a Docker container and the editor runs on the host.\n- The app runs on a remote/CI machine and the editor runs on a developer's laptop with the code mounted at a different prefix.\n- Any nix-shell / devshell pattern where the running paths and the source-of-truth paths diverge.\n\nIn each case the URL contains an absolute path that is meaningless to the editor on the other side. The user has the *relative-to-project* path already (that's what `file:` metadata in stacktraces is), and they need a way to thread it through the template themselves with their own prefix.\n\n## Expected behavior\n\nIntroduce a `__RELATIVEFILE__` placeholder in addition to `__FILE__`. `__RELATIVEFILE__` is substituted with the project-relative path Plug.Debugger already has (the unexpanded value from the stack frame). The user composes the absolute prefix:\n\n```bash\nexport PLUG_EDITOR=\"vscode://file//path/to/project/__RELATIVEFILE__:__LINE__\"\n```\n\n`__FILE__` continues to expand to the absolute path so existing configurations stay working.\n\n## Acceptance\n\n- `PLUG_EDITOR` templates containing `__RELATIVEFILE__` are substituted with the relative file path from the stack frame (e.g. `lib/plug/conn.ex`).\n- `PLUG_EDITOR` templates containing `__FILE__` continue to be substituted with the absolute path (existing behavior).\n- `__LINE__` continues to be substituted with the line number.\n- Templates can use either placeholder, both, or neither.\n- The change lives in `lib/plug/debugger.ex`; do not change `test/`. Documenting the new placeholder in the moduledoc is part of the fix."
+  ,
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/debugger_test.exs", "line": 347, "name": "uses PLUG_EDITOR with __RELATIVEFILE__"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/debugger_test.exs", "line": 335, "name": "uses PLUG_EDITOR with __FILE__"},
+    {"file": "test/plug/debugger_test.exs", "line": 224, "name": "exception page for exceptions"},
+    {"file": "test/plug/debugger_test.exs", "line": 245, "name": "shows request info"}
+  ],
+  "pass_to_pass_rationale": "The renamed existing PLUG_EDITOR test (now '... with __FILE__') is the direct regression check on the absolute-path branch the fix touches. The exception-page and request-info tests cover the broader debugger render path that's reached through the same template substitution surface.",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "easy",
+  "tags": ["plug", "debugger", "real-repo"],
+  "fixture_base_path": "repo"
+}
