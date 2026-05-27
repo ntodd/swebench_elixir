@@ -2,9 +2,9 @@
   "instance_id": "plug-005",
   "repo": "elixir-plug/plug",
   "base_commit": "88f79c2fb184c6da3f30beb7c76aed7fd89573e2",
-  "issue_title": "Plug.RequestId hard-codes :request_id Logger metadata key, can't coexist with other consumers",
-  "issue_body": "## Problem\n\n`Plug.RequestId` writes the discovered or generated request id into `Logger` metadata under the hard-coded key `:request_id`. That collides whenever the same application has another component (a custom logger backend, OpenTelemetry processor, an upstream proxy plug, etc.) that already owns the `:request_id` metadata key.\n\nToday the only escape hatch is `:assign_as`, which puts the value on `conn.assigns` — useful for in-request access but does *not* solve the Logger collision because `Plug.RequestId` still also writes to `Logger.metadata(:request_id)`.\n\n## Expected behavior\n\nAdd a `:logger_metadata_key` option to `Plug.RequestId`. When set, the Logger metadata is written under that key instead of `:request_id`. The default remains `:request_id` so existing applications behave identically.\n\n```elixir\nplug Plug.RequestId, logger_metadata_key: :plug_request_id\n# => Logger.metadata()[:plug_request_id] is set; :request_id is left untouched\n```\n\n## Acceptance\n\n- A new `:logger_metadata_key` option is accepted by `Plug.RequestId.init/1` and threaded into `call/2`.\n- When set, the chosen key is the one that appears in `Logger.metadata()`.\n- When unset, behavior matches the existing default (`:request_id`).\n- All other behavior (`:http_header`, `:assign_as`, response-header round-trip, generated vs forwarded ids) is unchanged.\n- The fix lives in `lib/plug/request_id.ex`; do not change `test/`. Documenting the new option in the moduledoc is part of the fix."
-  ,
+  "source_pr": 1267,
+  "issue_title": "Customize the Logger metadata key name",
+  "issue_body": "In certain scenarios we may want to use the `Plug.RequestID` plug multiple times with different headers or assigns.\nWhile this is possible, the issue is that every call adds a `:request_id` key to the Logger metadata. When using the plug multiple times, the last call will override the metadata of the previous one.\n\n```elixir\ndefmodule MyAppWeb.Endpoint do\n  use Phoenix.Endpoint, otp_app: :my_app\n\n  plug Plug.RequestId\n  # This works, but overwrites the previous `:request_id` value in the logger metadata\n  plug Plug.RequestId, http_header: \"x-correlation-id\", assign_as: :correlation_id\nend\n```",
   "hints_text": "",
   "gold_patch_path": "gold.patch",
   "test_patch_path": "test.patch",

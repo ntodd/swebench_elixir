@@ -66,4 +66,32 @@ defmodule SwebenchElixir.InstanceTest do
     instance = Instance.from_json(json)
     assert instance.instance_id == "demo-001"
   end
+
+  describe "source_pr provenance field" do
+    test "defaults to nil when not provided" do
+      instance = Instance.new(@valid_attrs)
+      assert instance.source_pr == nil
+    end
+
+    test "carries an integer PR number when provided" do
+      instance = Instance.new(Map.put(@valid_attrs, :source_pr, 1298))
+      assert instance.source_pr == 1298
+    end
+
+    test "round-trips through JSON" do
+      attrs =
+        @valid_attrs
+        |> Map.put(:source_pr, 1298)
+        |> Map.new(fn {k, v} -> {Atom.to_string(k), v} end)
+        |> Map.update!("fail_to_pass", fn list ->
+          Enum.map(list, fn m -> Map.new(m, fn {k, v} -> {Atom.to_string(k), v} end) end)
+        end)
+        |> Map.update!("pass_to_pass", fn list ->
+          Enum.map(list, fn m -> Map.new(m, fn {k, v} -> {Atom.to_string(k), v} end) end)
+        end)
+
+      instance = Instance.from_json(Jason.encode!(attrs))
+      assert instance.source_pr == 1298
+    end
+  end
 end

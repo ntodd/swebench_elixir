@@ -42,7 +42,13 @@ defmodule SwebenchElixir.Instance do
     # Optional path to the unpacked base-state worktree (host-side fixture path).
     # In production this is replaced by a Docker image; for v1 fixtures we keep
     # a static directory on disk.
-    fixture_base_path: nil
+    fixture_base_path: nil,
+    # Upstream PR number on `repo` from which `gold_patch`, `test_patch`, and
+    # `base_commit` were derived. Optional but strongly recommended for any
+    # fixture sourced from a real merged PR — gives instant provenance and
+    # lets reviewers cross-check the issue body against the actual GitHub
+    # discussion.
+    source_pr: nil
   ]
 
   @type test_locator :: %{file: String.t(), line: pos_integer(), name: String.t()}
@@ -65,7 +71,8 @@ defmodule SwebenchElixir.Instance do
           verification_status: String.t(),
           difficulty: String.t(),
           tags: [String.t()],
-          fixture_base_path: Path.t() | nil
+          fixture_base_path: Path.t() | nil,
+          source_pr: pos_integer() | nil
         }
 
   @doc """
