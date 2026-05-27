@@ -1,0 +1,28 @@
+{
+  "instance_id": "plug-005",
+  "repo": "elixir-plug/plug",
+  "base_commit": "88f79c2fb184c6da3f30beb7c76aed7fd89573e2",
+  "issue_title": "Plug.RequestId hard-codes :request_id Logger metadata key, can't coexist with other consumers",
+  "issue_body": "## Problem\n\n`Plug.RequestId` writes the discovered or generated request id into `Logger` metadata under the hard-coded key `:request_id`. That collides whenever the same application has another component (a custom logger backend, OpenTelemetry processor, an upstream proxy plug, etc.) that already owns the `:request_id` metadata key.\n\nToday the only escape hatch is `:assign_as`, which puts the value on `conn.assigns` — useful for in-request access but does *not* solve the Logger collision because `Plug.RequestId` still also writes to `Logger.metadata(:request_id)`.\n\n## Expected behavior\n\nAdd a `:logger_metadata_key` option to `Plug.RequestId`. When set, the Logger metadata is written under that key instead of `:request_id`. The default remains `:request_id` so existing applications behave identically.\n\n```elixir\nplug Plug.RequestId, logger_metadata_key: :plug_request_id\n# => Logger.metadata()[:plug_request_id] is set; :request_id is left untouched\n```\n\n## Acceptance\n\n- A new `:logger_metadata_key` option is accepted by `Plug.RequestId.init/1` and threaded into `call/2`.\n- When set, the chosen key is the one that appears in `Logger.metadata()`.\n- When unset, behavior matches the existing default (`:request_id`).\n- All other behavior (`:http_header`, `:assign_as`, response-header round-trip, generated vs forwarded ids) is unchanged.\n- The fix lives in `lib/plug/request_id.ex`; do not change `test/`. Documenting the new option in the moduledoc is part of the fix."
+  ,
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/request_id_test.exs", "line": 85, "name": "adds the request id to Logger metadata with the given log key"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/request_id_test.exs", "line": 10, "name": "generates new request id if none exists"},
+    {"file": "test/plug/request_id_test.exs", "line": 33, "name": "uses existing request id"},
+    {"file": "test/plug/request_id_test.exs", "line": 47, "name": "generates new request id in custom header"},
+    {"file": "test/plug/request_id_test.exs", "line": 69, "name": "assigns the request id to conn.assigns when given an assignment key"}
+  ],
+  "pass_to_pass_rationale": "Selected the existing tests covering Plug.RequestId's main surface: id generation, id forwarding, custom http_header, and the existing :assign_as option. The fix changes both the init/1 tuple shape and the call/2 pattern; if it gets the tuple wrong, any of these will regress.",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "easy",
+  "tags": ["plug", "request_id", "real-repo"],
+  "fixture_base_path": "repo"
+}
