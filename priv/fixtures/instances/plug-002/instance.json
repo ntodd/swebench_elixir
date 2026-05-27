@@ -1,0 +1,27 @@
+{
+  "instance_id": "plug-002",
+  "repo": "elixir-plug/plug",
+  "base_commit": "07efcb7d192e50abe94a9af6074fb4a05a24a088",
+  "issue_title": "Plug.RewriteOn does not rewrite http to https when x-forwarded-proto is wss",
+  "issue_body": "## Problem\n\n`Plug.RewriteOn` is used to translate proxy-injected headers like `x-forwarded-proto` into the corresponding `conn.scheme` / `conn.port` values. The current implementation recognizes `\"https\"` as the proxied value that means the original request was TLS-terminated, and rewrites `http:80` to `https:443` accordingly.\n\nThe value `\"wss\"` (WebSocket Secure) carries the same semantic — the original request reached the proxy over TLS — and should produce the same rewrite. Today it does not. A request that arrives with `x-forwarded-proto: wss` is left as `http:80`, which causes downstream plugs that check `conn.scheme` to incorrectly treat the request as insecure.\n\n## Reproduction\n\n```elixir\nconn = conn(:get, \"http://example.com/\")\n       |> put_req_header(\"x-forwarded-proto\", \"wss\")\n       |> Plug.RewriteOn.call(Plug.RewriteOn.init(:x_forwarded_proto))\n\nconn.scheme  # currently :http; expected :https\nconn.port    # currently 80;    expected 443\n```\n\n## Expected behavior\n\nWhen `x-forwarded-proto: wss` arrives on an `http:80` connection, `Plug.RewriteOn` should rewrite it to `https:443`, exactly as it does for `x-forwarded-proto: https`. Other forwarded values (`http`, custom, etc.) are unaffected.\n\n## Acceptance\n\n- `x-forwarded-proto: wss` on `http:80` rewrites scheme to `:https` and port to `443`.\n- All existing `Plug.RewriteOn` behaviors (`https`, custom headers, port rewrites, host rewrites, remote_ip rewrites) are unchanged.\n- The fix lives in `lib/plug/rewrite_on.ex`; do not change `test/`.",
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/rewrite_on_test.exs", "line": 40, "name": "rewrites http to https when x-forwarded-proto value wss"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/rewrite_on_test.exs", "line": 20, "name": "rewrites http to https based on x-forwarded-proto"},
+    {"file": "test/plug/rewrite_on_test.exs", "line": 30, "name": "rewrites http to https based on a custom header"},
+    {"file": "test/plug/rewrite_on_test.exs", "line": 50, "name": "doesn't change the port when it doesn't match the scheme"},
+    {"file": "test/plug/rewrite_on_test.exs", "line": 156, "name": "rewrites the host, the port, and the protocol"}
+  ],
+  "pass_to_pass_rationale": "Selected pre-existing tests covering the same put_scheme dispatch the fix touches: the existing https rewrite, the custom-header https rewrite, a negative case (port doesn't change when scheme doesn't match), and the composite host+port+proto rewrite. If the fix accidentally widens or narrows put_scheme's clause set, one of these is likely to regress.",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "easy",
+  "tags": ["plug", "rewrite_on", "real-repo"],
+  "fixture_base_path": "repo"
+}

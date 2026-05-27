@@ -1,16 +1,14 @@
 defmodule SwebenchElixir.Integration.PlugRealInstanceTest do
   @moduledoc """
-  Reality-check the host grader on a real Elixir repo, not a synthetic fixture.
+  Reality-check the host grader on real Elixir repos, not synthetic fixtures.
 
-  Tagged `:real_repo` so the default `mix test` run skips it. Exercise with:
+  Tagged `:real_repo` so the default `mix test` run skips them. Exercise with:
 
       mix test --only real_repo
 
-  The fixture lives at `priv/fixtures/instances/plug-001/`, with the prepared
-  Plug repo under `repo/`. The repo subdir is too heavy to commit pristine to
-  git; prepare it once with the `mix swebench.prepare_fixture plug-001` task.
-
-  Two controls:
+  This module auto-discovers every fixture under `priv/fixtures/instances/*/`
+  whose `instance.json` points at a `repo` subdirectory (the convention for
+  real-repo fixtures). For each, it asserts two controls:
 
     1. Gold patch resolves the instance. Without this, every grader change is
        a coin flip — we wouldn't know if a model that "fails" failed because
@@ -21,7 +19,9 @@ defmodule SwebenchElixir.Integration.PlugRealInstanceTest do
        "resolves" the instance, the tests aren't actually catching anything.
 
   These are the same two controls SWE-bench applies before admitting an
-  instance into a dataset (plan §11).
+  instance into a dataset (plan §11). New real-repo fixtures get covered
+  automatically — drop the `instance.json` + patches in place, run
+  `mix swebench.prepare_fixture <id>`, and the test pair appears.
   """
 
   use ExUnit.Case, async: false
@@ -30,53 +30,77 @@ defmodule SwebenchElixir.Integration.PlugRealInstanceTest do
 
   alias SwebenchElixir.{Grader, Instance, RunResult}
 
-  @fixture_dir Path.expand("../../priv/fixtures/instances/plug-001", __DIR__)
-  @instance_json Path.join(@fixture_dir, "instance.json")
-  @gold_patch Path.join(@fixture_dir, "gold.patch")
+  @fixtures_root Path.expand("../../priv/fixtures/instances", __DIR__)
 
-  setup do
-    unless File.exists?(@instance_json) do
-      flunk("""
-      Fixture not prepared. Run:
-          mix swebench.prepare_fixture plug-001
-      Expected: #{@instance_json}
-      """)
+  # Enumerated at compile time: any instance.json that references "repo" as
+  # its fixture_base_path is a real-repo fixture. We deliberately do *not*
+  # require the repo/ dir to exist at compile time — that lets the test file
+  # compile cleanly on a checkout where fixtures haven't been prepared yet,
+  # so the runtime setup can produce a helpful prep instruction instead of
+  # a confusing compile error.
+  @real_repo_instances (case File.ls(@fixtures_root) do
+                          {:ok, entries} ->
+                            entries
+                            |> Enum.sort()
+                            |> Enum.filter(fn id ->
+                              json = Path.join([@fixtures_root, id, "instance.json"])
+
+                              with true <- File.exists?(json),
+                                   {:ok, raw} <- File.read(json),
+                                   {:ok, parsed} <- Jason.decode(raw) do
+                                parsed["fixture_base_path"] == "repo"
+                              else
+                                _ -> false
+                              end
+                            end)
+
+                          _ ->
+                            []
+                        end)
+
+  for instance_id <- @real_repo_instances do
+    @tag instance_id: instance_id
+    test "gold patch resolves #{instance_id}", %{instance_id: instance_id} do
+      instance = load_or_skip!(instance_id)
+      gold_path = Path.join([@fixtures_root, instance_id, "gold.patch"])
+      result = RunResult.new(%{model_patch: File.read!(gold_path)})
+      grade = Grader.grade(instance, result, keep_workdir: false)
+
+      assert grade.checks.patch_applies, inspect_failure(instance_id, grade, :patch_applies)
+      assert grade.checks.compile, inspect_failure(instance_id, grade, :compile)
+      assert grade.checks.fail_to_pass, inspect_failure(instance_id, grade, :fail_to_pass)
+      assert grade.checks.pass_to_pass, inspect_failure(instance_id, grade, :pass_to_pass)
+      assert grade.resolved == true
     end
 
-    instance = Instance.from_file(@instance_json)
+    @tag instance_id: instance_id
+    test "empty candidate patch does not resolve #{instance_id}", %{instance_id: instance_id} do
+      instance = load_or_skip!(instance_id)
+      result = RunResult.new(%{model_patch: ""})
+      grade = Grader.grade(instance, result, keep_workdir: false)
+
+      assert grade.checks.patch_applies == true
+      assert grade.checks.fail_to_pass == false
+      assert grade.resolved == false
+    end
+  end
+
+  defp load_or_skip!(instance_id) do
+    json_path = Path.join([@fixtures_root, instance_id, "instance.json"])
+    instance = Instance.from_file(json_path)
 
     unless instance.fixture_base_path && File.dir?(instance.fixture_base_path) do
       flunk("""
-      Fixture repo missing at #{inspect(instance.fixture_base_path)}.
-      Run: mix swebench.prepare_fixture plug-001
+      Fixture repo missing for #{instance_id}.
+      Run: mix swebench.prepare_fixture #{instance_id}
+      Expected: #{instance.fixture_base_path}
       """)
     end
 
-    {:ok, instance: instance}
+    instance
   end
 
-  test "gold patch resolves plug-001", %{instance: instance} do
-    gold = File.read!(@gold_patch)
-    result = RunResult.new(%{model_patch: gold})
-    grade = Grader.grade(instance, result, keep_workdir: false)
-
-    assert grade.checks.patch_applies, inspect_failure(grade, :patch_applies)
-    assert grade.checks.compile, inspect_failure(grade, :compile)
-    assert grade.checks.fail_to_pass, inspect_failure(grade, :fail_to_pass)
-    assert grade.checks.pass_to_pass, inspect_failure(grade, :pass_to_pass)
-    assert grade.resolved == true
-  end
-
-  test "empty candidate patch does not resolve plug-001", %{instance: instance} do
-    result = RunResult.new(%{model_patch: ""})
-    grade = Grader.grade(instance, result, keep_workdir: false)
-
-    assert grade.checks.patch_applies == true
-    assert grade.checks.fail_to_pass == false
-    assert grade.resolved == false
-  end
-
-  defp inspect_failure(grade, key) do
+  defp inspect_failure(instance_id, grade, key) do
     log_keys =
       case key do
         :patch_applies -> [{:candidate, :patch_stdout}, {:candidate, :patch_stderr}]
@@ -92,6 +116,6 @@ defmodule SwebenchElixir.Integration.PlugRealInstanceTest do
         "  #{inspect(k)}: #{v |> to_string() |> String.slice(0, 800)}"
       end)
 
-    "check #{key} failed; grade.error=#{inspect(grade.error)}\nlogs:\n#{logs}"
+    "[#{instance_id}] check #{key} failed; grade.error=#{inspect(grade.error)}\nlogs:\n#{logs}"
   end
 end

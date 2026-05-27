@@ -95,5 +95,13 @@ defmodule SwebenchElixir.FixtureTest do
       assert {:error, {:no_instance_json, _}} =
                Fixture.prepare("nope-not-real", validate: false)
     end
+
+    test "returns :synthetic_fixture for instances whose fixture_base_path is not the repo/ convention" do
+      # demo-001 points its fixture_base_path at a sibling fixture directory
+      # ("../../demo_repo_base") rather than its own ./repo/. It's a
+      # hand-authored synthetic fixture that doesn't need cloning. The
+      # `--all` flow must not try to clone github.com/demo/demo.
+      assert {:ok, :synthetic_fixture} = Fixture.prepare("demo-001", validate: false)
+    end
   end
 end

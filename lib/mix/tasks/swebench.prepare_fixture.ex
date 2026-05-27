@@ -87,6 +87,10 @@ defmodule Mix.Tasks.Swebench.PrepareFixture do
         Mix.shell().info(">>> preparing #{id}")
 
         case Fixture.prepare(id, opts) do
+          {:ok, :synthetic_fixture} ->
+            Mix.shell().info("    synthetic fixture, nothing to clone")
+            acc
+
           {:ok, :already_prepared} ->
             Mix.shell().info("    already prepared, skipping (use --force to re-clone)")
             acc

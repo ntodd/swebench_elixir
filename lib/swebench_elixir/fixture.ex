@@ -77,13 +77,17 @@ defmodule SwebenchElixir.Fixture do
   Errors short-circuit. On success returns `{:ok, summary}` where summary
   is one of:
 
+  - `:synthetic_fixture` — the instance's `fixture_base_path` is not the
+    conventional `repo/` subdirectory (it's a hand-authored synthetic
+    fixture like demo-001), so there's nothing to clone or fetch
   - `:already_prepared` — `repo/` was present and `:force` was not set, and
     validation was skipped (`validate: false`)
   - `:prepared` — newly cloned + deps fetched, validation skipped
   - the validation summary map from `validate/1` when `validate: true`
   """
   @spec prepare(String.t(), keyword()) ::
-          {:ok, :already_prepared | :prepared | map()} | {:error, term()}
+          {:ok, :synthetic_fixture | :already_prepared | :prepared | map()}
+          | {:error, term()}
   def prepare(instance_id, opts \\ []) do
     json_path = Path.join(instance_dir(instance_id), "instance.json")
 
@@ -96,6 +100,19 @@ defmodule SwebenchElixir.Fixture do
 
   defp do_prepare(json_path, instance_id, opts) do
     raw = json_path |> File.read!() |> Jason.decode!()
+
+    # Only instances that point fixture_base_path at the conventional
+    # `repo/` subdirectory need cloning/dep-fetching. Synthetic fixtures
+    # (demo-001 etc) point at a hand-authored sibling tree and are checked
+    # in — they're either present or they're not, no preparation step.
+    if Map.get(raw, "fixture_base_path") != "repo" do
+      {:ok, :synthetic_fixture}
+    else
+      run_prepare_pipeline(raw, instance_id, opts)
+    end
+  end
+
+  defp run_prepare_pipeline(raw, instance_id, opts) do
     repo_slug = Map.fetch!(raw, "repo")
     base_commit = Map.fetch!(raw, "base_commit")
     repo_dir = Path.join(instance_dir(instance_id), "repo")
