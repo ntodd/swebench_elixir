@@ -1,0 +1,29 @@
+{
+  "instance_id": "plug-007",
+  "repo": "elixir-plug/plug",
+  "base_commit": "f941c3c9105258424b8f820f5b8a40e5fbb6e75f",
+  "issue_title": "Plug.SSL does not accept the OTP `certs_keys` option, breaking multi-cert/SNI-on-same-port setups",
+  "issue_body": "## Problem\n\nOTP's `:ssl` accepts a `:certs_keys` option — a list of `%{key: ..., cert: ...}` or `%{keyfile: ..., certfile: ...}` maps — for servers that need to present multiple certificates over the same listener (typically a fallback for SNI). `Plug.SSL.configure/1` does not. Passing `certs_keys: [%{key: ..., cert: ...}]` is rejected before reaching `:ssl` because `check_for_missing_keys/1` doesn't recognize the option, and even when bypassed the `:keyfile`/`:certfile` paths inside `certs_keys` are never expanded against `:otp_app`.\n\n## Expected behavior\n\n`Plug.SSL.configure/1` should treat `:certs_keys` as satisfying both the \"must have key material\" and \"must have certificate material\" preconditions (alongside the existing `:key`/`:keyfile` and `:cert`/`:certfile` paths). When entries in `:certs_keys` carry relative `:keyfile` / `:certfile` paths and `:otp_app` is set, those paths get the same `Path.expand(value, Application.app_dir(otp_app))` treatment the top-level files receive.\n\n## Acceptance\n\n- `configure([:inet6, certs_keys: [%{key: ..., cert: ...}]])` returns `{:ok, opts}` (no preconditions blow up).\n- `configure([:inet6, certs_keys: [%{keyfile: \"foo\", certfile: \"bar\"}], otp_app: :plug])` returns `{:ok, opts}` with the keyfile/certfile inside the `:certs_keys` entry expanded to absolute paths under `:plug`'s `Application.app_dir/1`.\n- Top-level `:keyfile`/`:certfile` behavior is unchanged: still expanded against `:otp_app`, still required if `:certs_keys` is absent.\n- The fix lives in `lib/plug/ssl.ex`; do not change `test/`."
+  ,
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/ssl_test.exs", "line": 145, "name": "supports the certs_keys ssl config option"},
+    {"file": "test/plug/ssl_test.exs", "line": 153, "name": "expands the paths for keyfile and certfile in the certs_keys ssl config option"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/ssl_test.exs", "line": 111, "name": "fails to configure if keyfile and certfile aren't absolute paths and otp_app is missing"},
+    {"file": "test/plug/ssl_test.exs", "line": 134, "name": "expands the paths to the keyfile and certfile using the otp_app"},
+    {"file": "test/plug/ssl_test.exs", "line": 39, "name": "sets cipher suite to strong"},
+    {"file": "test/plug/ssl_test.exs", "line": 104, "name": "allows bare atom configuration through unchanged"}
+  ],
+  "pass_to_pass_rationale": "The two existing-behavior PASS_TO_PASS additions (lines 111, 134) sit right next to the FAIL_TO_PASS pair and exercise the same Path.expand/otp_app pipeline the fix refactors. The cipher-suite and bare-atom tests cover the unrelated parts of configure/1 — a regression there would point at the rename of otp_app/1 → resolve_otp_app/1 or the introduction of normalize_certs_keys_ssl_files in the wrong pipeline slot.",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "medium",
+  "tags": ["plug", "ssl", "real-repo"],
+  "fixture_base_path": "repo"
+}
