@@ -29,6 +29,11 @@ priv/fixtures/**/_build/
 priv/fixtures/**/.expert/
 priv/fixtures/**/deps/
 
+# Real-repo fixtures (e.g. plug-001/repo) are too heavy to commit and are
+# prepared locally by cloning the upstream repo at the pinned base SHA.
+# Each instance directory must still commit its instance.json + patches.
+priv/fixtures/instances/*/repo/
+
 # Local benchmark results dir (when --results-root is the default).
 /results/
 

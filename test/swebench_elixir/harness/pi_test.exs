@@ -208,5 +208,114 @@ defmodule SwebenchElixir.Harness.PiTest do
       Stub.script(return: {:error, :timeout})
       assert {:error, :timeout} = Pi.run(instance, model, run_config)
     end
+
+    test "handles a fixture that is already a git repo (real-repo case)", %{
+      model: model,
+      run_config: run_config,
+      tmp: tmp
+    } do
+      # Real-repo fixtures (plug-001 etc) are cloned working trees: they
+      # arrive with a populated .git/ and HEAD already at the base SHA.
+      # The adapter must NOT try to `git init` + `git add -A` + `git commit`
+      # in that situation — the working tree is clean, so `git commit`
+      # exits non-zero with "nothing to commit", and `{_, 0} = ...` blows
+      # up with a MatchError. Instead it should pin refs/swebench/base to
+      # the existing HEAD and let Pi edit on top.
+      fixture = Path.join(tmp, "fixture-with-git")
+      File.mkdir_p!(Path.join(fixture, "lib"))
+      File.write!(Path.join(fixture, "mix.exs"), "defmodule X.MixProject do end\n")
+      File.write!(Path.join(fixture, "lib/x.ex"), "defmodule X do end\n")
+
+      {_, 0} = System.cmd("git", ["init", "-q"], cd: fixture)
+      {_, 0} = System.cmd("git", ["config", "user.email", "t@t"], cd: fixture)
+      {_, 0} = System.cmd("git", ["config", "user.name", "t"], cd: fixture)
+      {_, 0} = System.cmd("git", ["add", "-A"], cd: fixture)
+      {_, 0} = System.cmd("git", ["commit", "-q", "-m", "upstream base"], cd: fixture)
+      {head_sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: fixture)
+      head_sha = String.trim(head_sha)
+
+      instance = %SwebenchElixir.Instance{
+        instance_id: "test-with-git",
+        repo: "test/x",
+        base_commit: head_sha,
+        issue_title: "n/a",
+        issue_body: "n/a",
+        gold_patch: "",
+        test_patch: "",
+        fail_to_pass: [],
+        pass_to_pass: [],
+        otp_version: "28",
+        elixir_version: "1.19",
+        fixture_base_path: fixture
+      }
+
+      Stub.script(
+        mutate: fn workdir ->
+          File.write!(Path.join(workdir, "lib/x.ex"), "defmodule X do def y, do: :ok end\n")
+        end
+      )
+
+      assert {:ok, result} = Pi.run(instance, model, run_config)
+      assert result.model_patch =~ "diff --git a/lib/x.ex"
+      assert result.model_patch =~ "def y"
+    end
+
+    test "copies vendored deps/ from the fixture into Pi's worktree", %{
+      model: model,
+      run_config: run_config,
+      tmp: tmp
+    } do
+      # Build a synthetic fixture with a vendored deps/ directory. This is
+      # how real-repo fixtures look (plug-001 etc) — deps/ is part of the
+      # prepared base, and Pi must see it so `mix test` works inside its
+      # worktree without re-fetching.
+      fixture = Path.join(tmp, "fixture-with-deps")
+      File.mkdir_p!(Path.join(fixture, "lib"))
+      File.mkdir_p!(Path.join(fixture, "deps/some_dep"))
+      File.mkdir_p!(Path.join(fixture, "test"))
+      File.mkdir_p!(Path.join(fixture, "_build/test"))
+      File.mkdir_p!(Path.join(fixture, ".expert"))
+      File.write!(Path.join(fixture, "mix.exs"), "defmodule X.MixProject do end\n")
+      File.write!(Path.join(fixture, "lib/x.ex"), "defmodule X do end\n")
+      File.write!(Path.join(fixture, "deps/some_dep/mix.exs"), "defmodule Dep.MixProject do end\n")
+      File.write!(Path.join(fixture, "_build/test/.stale"), "")
+      File.write!(Path.join(fixture, ".expert/lsp.log"), "")
+
+      instance = %SwebenchElixir.Instance{
+        instance_id: "test-with-deps",
+        repo: "test/x",
+        base_commit: "fixture",
+        issue_title: "n/a",
+        issue_body: "n/a",
+        gold_patch: "",
+        test_patch: "",
+        fail_to_pass: [],
+        pass_to_pass: [],
+        otp_version: "28",
+        elixir_version: "1.19",
+        fixture_base_path: fixture
+      }
+
+      observed =
+        Stub.script(
+          mutate: fn workdir ->
+            send(self(), {:deps_seen?, File.dir?(Path.join(workdir, "deps/some_dep"))})
+            send(self(), {:build_seen?, File.dir?(Path.join(workdir, "_build"))})
+            send(self(), {:expert_seen?, File.dir?(Path.join(workdir, ".expert"))})
+          end
+        )
+
+      _ = observed
+      assert {:ok, _result} = Pi.run(instance, model, run_config)
+
+      assert_received {:deps_seen?, true},
+                      "deps/some_dep must survive the worktree copy (real-repo fixtures vendor deps)"
+
+      assert_received {:build_seen?, false},
+                      "_build/ must be stripped (it's a regenerable artifact and may be stale)"
+
+      assert_received {:expert_seen?, false},
+                      ".expert/ must be stripped (Pi's own LSP cache from a prior run)"
+    end
   end
 end

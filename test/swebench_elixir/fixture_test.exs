@@ -1,0 +1,99 @@
+defmodule SwebenchElixir.FixtureTest do
+  use ExUnit.Case, async: false
+
+  alias SwebenchElixir.Fixture
+
+  describe "list_instances/1" do
+    test "returns instance_ids found under the fixtures root" do
+      ids = Fixture.list_instances(Path.expand("../../priv/fixtures/instances", __DIR__))
+      assert "demo-001" in ids
+      assert "plug-001" in ids
+    end
+
+    test "returns [] for a missing fixtures root" do
+      assert Fixture.list_instances("/no/such/path") == []
+    end
+  end
+
+  describe "instance_dir/1" do
+    test "resolves to priv/fixtures/instances/<id>" do
+      dir = Fixture.instance_dir("plug-001")
+      assert String.ends_with?(dir, "priv/fixtures/instances/plug-001")
+    end
+  end
+
+  describe "validate/1" do
+    @tag :real_repo
+    test "returns :ok when gold resolves and empty does not (plug-001)" do
+      assert {:ok, summary} = Fixture.validate("plug-001")
+      assert summary.gold_resolved == true
+      assert summary.empty_resolved == false
+    end
+
+    test "returns error when the instance does not exist" do
+      assert {:error, {:no_instance_json, _}} = Fixture.validate("nope-not-real")
+    end
+  end
+
+  describe "summary_to_validation/1" do
+    test "ok when gold resolves and empty does not" do
+      summary = %{
+        instance_id: "x",
+        gold_resolved: true,
+        empty_resolved: false,
+        gold_grade: nil,
+        empty_grade: nil
+      }
+
+      assert {:ok, ^summary} = Fixture.summary_to_validation(summary)
+    end
+
+    test "error when gold does not resolve" do
+      summary = %{
+        instance_id: "x",
+        gold_resolved: false,
+        empty_resolved: false,
+        gold_grade: nil,
+        empty_grade: nil
+      }
+
+      assert {:error, {:validation_failed, ^summary}} = Fixture.summary_to_validation(summary)
+    end
+
+    test "error when empty resolves (test patch isn't exercising the bug)" do
+      summary = %{
+        instance_id: "x",
+        gold_resolved: true,
+        empty_resolved: true,
+        gold_grade: nil,
+        empty_grade: nil
+      }
+
+      assert {:error, {:validation_failed, ^summary}} = Fixture.summary_to_validation(summary)
+    end
+  end
+
+  describe "repo_url/1" do
+    test "derives a github.com URL from the repo field" do
+      assert Fixture.repo_url("elixir-plug/plug") == "https://github.com/elixir-plug/plug.git"
+    end
+
+    test "passes through an already-qualified URL" do
+      assert Fixture.repo_url("https://gitlab.example/foo/bar.git") ==
+               "https://gitlab.example/foo/bar.git"
+
+      assert Fixture.repo_url("git@github.com:foo/bar.git") == "git@github.com:foo/bar.git"
+    end
+  end
+
+  describe "prepare/2" do
+    test "returns :already_prepared when repo/ already exists and force is not set" do
+      assert {:ok, :already_prepared} = Fixture.prepare("plug-001", validate: false)
+    end
+
+    test "returns error when the instance does not exist" do
+      assert {:error, {:no_instance_json, _}} =
+               Fixture.prepare("nope-not-real", validate: false)
+    end
+  end
+end

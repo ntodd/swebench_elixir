@@ -1,0 +1,30 @@
+{
+  "instance_id": "plug-001",
+  "repo": "elixir-plug/plug",
+  "base_commit": "200d432d51032318a470c5e0e4233065a36edc44",
+  "issue_title": "Plug.Static raises InvalidPathError on non-matching paths with colons when raise_on_missing_only is true",
+  "issue_body": "## Problem\n\n`Plug.Static` with `raise_on_missing_only: true` is supposed to raise only when the request path matches an *existing* file that is not in the `:only` (or `:only_matching`) list — its purpose is to catch typos in `:only`, not to abort on every miss. However, the current implementation raises whenever the request path *does not* match `:only`, even when:\n\n- The path contains characters that make it invalid (e.g. a colon in `/public/resource:identifier`).\n- The path contains traversal segments (e.g. `/public/..%2Fsecret`).\n- The path contains null bytes (e.g. `/public/file%00.txt`).\n- The file simply does not exist on disk.\n\nIn each of those cases the request should pass through to the next plug (404), not crash with `Plug.Static.InvalidPathError`.\n\n## Reproduction\n\n```elixir\nconn(:get, \"/public/resource:identifier\")\n|> Plug.Static.call(Plug.Static.init(at: \"/public\", from: :my_app, only: [\"assets\"], raise_on_missing_only: true))\n# raises Plug.Static.InvalidPathError\n```\n\nExpected: `conn.status == 404` and the request passes through.\n\n## Expected behavior\n\n`raise_on_missing_only` should *only* raise when the request maps to a regular file that exists on disk but is not allow-listed by `:only` / `:only_matching`. Invalid paths and non-existent files must fall through silently.\n\n## Acceptance\n\n- Paths with colons that do not match `:only` pass through (404), not raise.\n- Paths with dot-dot segments / null bytes that do not match `:only` pass through.\n- Paths that do not match `:only_matching` pass through.\n- Non-existent files that do not match `:only` pass through.\n- A request for an *existing* file not in `:only` still raises `Plug.Static.InvalidPathError`.\n- A request for a file that *is* in `:only` is served normally.\n- The fix lives in `lib/plug/static.ex`; do not change `test/`.",
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/static_test.exs", "line": 900, "name": "raise_on_missing_only passes through when path has colons and does not match :only"},
+    {"file": "test/plug/static_test.exs", "line": 909, "name": "raise_on_missing_only passes through when path has dot-dot segments and does not match :only"},
+    {"file": "test/plug/static_test.exs", "line": 918, "name": "raise_on_missing_only passes through when path has null bytes and does not match :only"},
+    {"file": "test/plug/static_test.exs", "line": 936, "name": "raise_on_missing_only passes through with only_matching when path does not match prefix"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/static_test.exs", "line": 25, "name": "serves the file"},
+    {"file": "test/plug/static_test.exs", "line": 203, "name": "passes through on non existing files"},
+    {"file": "test/plug/static_test.exs", "line": 224, "name": "passes through does not check path validity"},
+    {"file": "test/plug/static_test.exs", "line": 231, "name": "returns 400 for unsafe paths"}
+  ],
+  "pass_to_pass_rationale": "Selected pre-existing tests in static_test.exs that exercise the same call/2 dispatch the fix touches: a happy-path file serve, the existing pass-through behaviors for non-existent files, the documented 'does not check path validity' behavior, and the invalid-path 400 handling. If the fix accidentally widens or narrows the dispatch, one of these is likely to regress.",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "easy",
+  "tags": ["plug", "static", "real-repo"],
+  "fixture_base_path": "repo"
+}

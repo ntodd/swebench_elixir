@@ -154,9 +154,17 @@ defmodule SwebenchElixir.Harness.Pi do
   end
 
   # Directories that must never bleed from the fixture base into a fresh
-  # worktree. Pi may write its own `.expert/` LSP cache and `mix` may have
-  # left `_build/` or `deps/` lying around in the fixture from a prior run.
-  @worktree_excludes [".expert", "_build", "deps", ".swebench-cache"]
+  # worktree. These are *regenerable artifacts*: `.expert/` is Pi's own
+  # LSP cache, `_build/` is mix's compile output, `.swebench-cache/` is the
+  # grader's per-grade cache. They get rebuilt as needed; copying them just
+  # risks staleness from a prior run.
+  #
+  # `deps/` is intentionally NOT excluded — for real-repo fixtures it's part
+  # of the prepared base, vendored at `mix swebench.prepare_fixture` time so
+  # Pi can run `mix test` inside the worktree without re-fetching from hex.
+  # The grading-phase `git diff` still excludes `deps/` from the candidate
+  # patch (see `compute_diff/2`).
+  @worktree_excludes [".expert", "_build", ".swebench-cache"]
 
   defp setup_worktree(instance, run_config) do
     case instance.fixture_base_path do
@@ -187,7 +195,29 @@ defmodule SwebenchElixir.Harness.Pi do
 
   @base_ref "refs/swebench/base"
 
+  # Two cases:
+  #
+  # 1. Synthetic fixture (demo-001 etc): the copied worktree is a plain
+  #    directory with no .git/. We `git init`, commit everything as the
+  #    base, then pin `refs/swebench/base` to that commit.
+  #
+  # 2. Real-repo fixture (plug-001 etc): the copied worktree is already a
+  #    clone at the pinned base SHA. `git init` is idempotent there, but
+  #    `git add -A` then `git commit` would fail with "nothing to commit,
+  #    working tree clean" — the working tree is already clean at the
+  #    intended base. In that case we just pin `refs/swebench/base` to
+  #    the existing HEAD and let Pi edit on top.
   defp init_git!(dir) do
+    if File.dir?(Path.join(dir, ".git")) do
+      pin_base_ref!(dir)
+    else
+      init_fresh_repo!(dir)
+    end
+
+    :ok
+  end
+
+  defp init_fresh_repo!(dir) do
     {_, 0} =
       System.cmd("git", ["init", "-q"], cd: dir, stderr_to_stdout: true, env: git_env())
 
@@ -204,15 +234,16 @@ defmodule SwebenchElixir.Harness.Pi do
         env: git_env()
       )
 
-    # Pin a stable ref so we can diff against it even if the agent commits.
+    pin_base_ref!(dir)
+  end
+
+  defp pin_base_ref!(dir) do
     {_, 0} =
       System.cmd("git", ["update-ref", @base_ref, "HEAD"],
         cd: dir,
         stderr_to_stdout: true,
         env: git_env()
       )
-
-    :ok
   end
 
   defp git_env do
