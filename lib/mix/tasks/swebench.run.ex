@@ -6,12 +6,17 @@ defmodule Mix.Tasks.Swebench.Run do
 
   ## Usage
 
-      mix swebench.run --instance PATH [--instance PATH ...]
+      mix swebench.run (--instance PATH ...) | --all
                        --model provider/model-id [--model ...]
                        [--harness fake|pi]
                        [--concurrency N]
                        [--results-root DIR]
                        [--dry-run]
+
+  `--instance` and `--all` are mutually exclusive. `--all` runs every
+  real-repo fixture under `priv/fixtures/instances/` (instances whose
+  `fixture_base_path` is the conventional `repo/` subdirectory).
+  Synthetic fixtures like `demo-001` are excluded.
 
   ## Examples
 
@@ -26,6 +31,12 @@ defmodule Mix.Tasks.Swebench.Run do
           --instance priv/fixtures/instances/demo-001/instance.json \\
           --model anthropic/claude-sonnet-4-6 \\
           --harness pi
+
+      # Sweep every real-repo fixture in parallel (4 at a time)
+      mix swebench.run --all \\
+          --model anthropic/claude-sonnet-4-6 \\
+          --harness pi \\
+          --concurrency 4
 
   ## Operational prerequisites (Pi harness)
 
@@ -63,7 +74,7 @@ defmodule Mix.Tasks.Swebench.Run do
 
   use Mix.Task
 
-  alias SwebenchElixir.{Instance, ModelConfig, Orchestrator}
+  alias SwebenchElixir.{Fixture, Instance, ModelConfig, Orchestrator}
 
   @harness_modules %{
     "fake" => SwebenchElixir.Harness.Fake,
@@ -76,6 +87,7 @@ defmodule Mix.Tasks.Swebench.Run do
       OptionParser.parse(args,
         strict: [
           instance: :keep,
+          all: :boolean,
           model: :keep,
           harness: :string,
           concurrency: :integer,
@@ -84,13 +96,9 @@ defmodule Mix.Tasks.Swebench.Run do
         ]
       )
 
-    instances = opts |> Keyword.get_values(:instance) |> load_instances()
+    instances = opts |> select_instance_paths() |> load_instances()
     models = opts |> Keyword.get_values(:model) |> parse_models()
     harness = parse_harness(opts[:harness] || "pi")
-
-    if instances == [] do
-      Mix.raise("--instance is required (one or more JSON paths)")
-    end
 
     if models == [] do
       Mix.raise("--model is required (one or more provider/model-id strings)")
@@ -140,6 +148,64 @@ defmodule Mix.Tasks.Swebench.Run do
 
   defp load_instances(paths) do
     Enum.map(paths, &Instance.from_file/1)
+  end
+
+  @doc """
+  Resolve the list of instance JSON paths from `opts`.
+
+  Accepts one of:
+
+  - `instance: PATH` (repeatable) — explicit paths.
+  - `all: true` — every real-repo fixture under `priv/fixtures/instances/`
+    (synthetic fixtures like demo-001 are excluded).
+
+  Raises `Mix.Error` if both are given, or if neither resolves to a path.
+  Exposed so the task's argument resolution is unit-testable without
+  invoking the orchestrator.
+  """
+  @spec select_instance_paths(keyword()) :: [Path.t()]
+  def select_instance_paths(opts) do
+    explicit = Keyword.get_values(opts, :instance)
+    all? = Keyword.get(opts, :all, false)
+
+    cond do
+      all? and explicit != [] ->
+        Mix.raise("--all is mutually exclusive with --instance")
+
+      all? ->
+        paths = real_repo_fixture_paths()
+
+        if paths == [] do
+          Mix.raise("--all found no real-repo fixtures under #{Fixture.fixtures_root()}")
+        end
+
+        paths
+
+      explicit == [] ->
+        Mix.raise("--instance is required (one or more JSON paths), or pass --all")
+
+      true ->
+        explicit
+    end
+  end
+
+  defp real_repo_fixture_paths do
+    Fixture.list_instances()
+    |> Enum.map(fn id -> Path.join([Fixture.fixtures_root(), id, "instance.json"]) end)
+    |> Enum.filter(&File.exists?/1)
+    |> Enum.filter(fn path ->
+      # Only include real-repo fixtures (fixture_base_path == "repo" by convention).
+      case File.read(path) do
+        {:ok, raw} ->
+          case Jason.decode(raw) do
+            {:ok, %{"fixture_base_path" => "repo"}} -> true
+            _ -> false
+          end
+
+        _ ->
+          false
+      end
+    end)
   end
 
   defp parse_models(strings) do
