@@ -33,4 +33,32 @@ defmodule SwebenchElixir.RunRecordTest do
     assert is_binary(id)
     refute id =~ ~r/[\/\+=]/
   end
+
+  test "to_json_map includes the cache token breakdown" do
+    record = %RunRecord{
+      run_id: "run-cache",
+      instance_id: "demo-001",
+      harness: "pi-coding-agent@0.75.5",
+      model: ModelConfig.new(%{provider: "anthropic", model_id: "claude-sonnet-4-6"}),
+      result:
+        RunResult.new(%{
+          model_patch: "",
+          tokens_input: 12_000,
+          tokens_output: 800,
+          cache_read_tokens: 10_500,
+          cache_write_tokens: 200,
+          api_cost_usd: 0.0125
+        }),
+      grade: %Grade{resolved: true, checks: %{}},
+      started_at: nil,
+      finished_at: nil
+    }
+
+    json = RunRecord.to_json_map(record)
+    assert json["result"]["tokens_input"] == 12_000
+    assert json["result"]["tokens_output"] == 800
+    assert json["result"]["cache_read_tokens"] == 10_500
+    assert json["result"]["cache_write_tokens"] == 200
+    assert json["result"]["api_cost_usd"] == 0.0125
+  end
 end

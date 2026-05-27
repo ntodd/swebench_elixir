@@ -26,5 +26,21 @@ defmodule SwebenchElixir.RunResultTest do
     assert result.api_cost_usd == 0.0
     assert result.tokens_input == 0
     assert result.tokens_output == 0
+    assert result.cache_read_tokens == 0
+    assert result.cache_write_tokens == 0
+  end
+
+  test "new/1 carries cache breakdown when provided" do
+    result =
+      RunResult.new(%{
+        model_patch: "",
+        tokens_input: 10_000,
+        cache_read_tokens: 9_500,
+        cache_write_tokens: 300
+      })
+
+    assert result.tokens_input == 10_000
+    assert result.cache_read_tokens == 9_500
+    assert result.cache_write_tokens == 300
   end
 end

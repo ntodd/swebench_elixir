@@ -122,6 +122,7 @@ defmodule SwebenchElixir.Harness.Pi do
          {:ok, diff} <- compute_diff(workdir, raw_result) do
       finished_at = monotonic_now_ms()
       trace = parse_trace(raw_result.stdout)
+      usage = summarize_usage(trace)
 
       {:ok,
        RunResult.new(%{
@@ -129,9 +130,11 @@ defmodule SwebenchElixir.Harness.Pi do
          trace_path: Map.get(raw_result, :trace_path, trace_path),
          wall_clock_seconds: (finished_at - started_at) / 1000,
          iterations: count_iterations(trace),
-         tokens_input: 0,
-         tokens_output: 0,
-         api_cost_usd: 0.0,
+         tokens_input: usage.tokens_input,
+         tokens_output: usage.tokens_output,
+         cache_read_tokens: usage.cache_read_tokens,
+         cache_write_tokens: usage.cache_write_tokens,
+         api_cost_usd: usage.api_cost_usd,
          stop_reason: stop_reason_from(raw_result),
          raw_stdout: raw_result.stdout,
          raw_stderr: raw_result.stderr
@@ -410,6 +413,71 @@ defmodule SwebenchElixir.Harness.Pi do
 
   defp count_iterations(events) do
     Enum.count(events, fn ev -> ev["type"] == "turn_end" end)
+  end
+
+  # Pi's `--mode json` emits one `message_end` event per completed API call,
+  # each carrying the final `message.usage` for that call:
+  #
+  #     %{"input" => n, "output" => n, "cacheRead" => n,
+  #       "cacheWrite" => n, "totalTokens" => n,
+  #       "cost" => %{"total" => f, ...}}
+  #
+  # Sum across all `message_end` events to get the per-run totals.
+  # `tokens_input` rolls up *all* input (uncached + cacheRead + cacheWrite)
+  # so cost comparison stays honest; the cache breakdown is exposed
+  # separately because cached tokens bill at very different rates than
+  # uncached ones.
+  defp summarize_usage(events) do
+    Enum.reduce(
+      events,
+      %{
+        tokens_input: 0,
+        tokens_output: 0,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        api_cost_usd: 0.0
+      },
+      fn ev, acc ->
+        case ev do
+          %{"type" => "message_end", "message" => %{"usage" => usage}} when is_map(usage) ->
+            add_usage(acc, usage)
+
+          _ ->
+            acc
+        end
+      end
+    )
+  end
+
+  defp add_usage(acc, usage) do
+    input = get_int(usage, "input")
+    output = get_int(usage, "output")
+    cache_read = get_int(usage, "cacheRead")
+    cache_write = get_int(usage, "cacheWrite")
+    cost = usage |> Map.get("cost", %{}) |> get_float("total")
+
+    %{
+      tokens_input: acc.tokens_input + input + cache_read + cache_write,
+      tokens_output: acc.tokens_output + output,
+      cache_read_tokens: acc.cache_read_tokens + cache_read,
+      cache_write_tokens: acc.cache_write_tokens + cache_write,
+      api_cost_usd: acc.api_cost_usd + cost
+    }
+  end
+
+  defp get_int(map, key) do
+    case Map.get(map, key) do
+      n when is_integer(n) -> n
+      _ -> 0
+    end
+  end
+
+  defp get_float(map, key) do
+    case Map.get(map, key) do
+      n when is_float(n) -> n
+      n when is_integer(n) -> n / 1.0
+      _ -> 0.0
+    end
   end
 
   defp stop_reason_from(%{exit_code: 0}), do: :ok

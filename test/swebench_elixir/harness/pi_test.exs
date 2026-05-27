@@ -208,6 +208,87 @@ defmodule SwebenchElixir.Harness.PiTest do
       assert {:error, :timeout} = Pi.run(instance, model, run_config)
     end
 
+    test "sums token usage and cost from message_end events", %{
+      instance: instance,
+      model: model,
+      run_config: run_config
+    } do
+      stdout =
+        [
+          %{type: "agent_start"},
+          %{type: "turn_start"},
+          %{
+            type: "message_end",
+            message: %{
+              role: "assistant",
+              usage: %{
+                input: 100,
+                output: 50,
+                cacheRead: 1000,
+                cacheWrite: 200,
+                totalTokens: 1350,
+                cost: %{total: 0.0050}
+              }
+            }
+          },
+          %{type: "turn_end", message: %{}, toolResults: []},
+          %{type: "turn_start"},
+          %{
+            type: "message_end",
+            message: %{
+              role: "assistant",
+              usage: %{
+                input: 20,
+                output: 75,
+                cacheRead: 1500,
+                cacheWrite: 0,
+                totalTokens: 1595,
+                cost: %{total: 0.0025}
+              }
+            }
+          },
+          %{type: "turn_end", message: %{}, toolResults: []},
+          %{type: "agent_end", messages: []}
+        ]
+        |> Enum.map_join("\n", &Jason.encode!/1)
+        |> Kernel.<>("\n")
+
+      Stub.script(stdout: stdout)
+
+      assert {:ok, result} = Pi.run(instance, model, run_config)
+      # tokens_input is total input (uncached + cacheRead + cacheWrite) across
+      # both message_end events: (100+1000+200) + (20+1500+0) = 2820
+      assert result.tokens_input == 2820
+      # tokens_output = 50 + 75
+      assert result.tokens_output == 125
+      assert result.cache_read_tokens == 1000 + 1500
+      assert result.cache_write_tokens == 200
+      assert_in_delta result.api_cost_usd, 0.0075, 1.0e-6
+    end
+
+    test "leaves token counts at 0 when no message_end events are emitted", %{
+      instance: instance,
+      model: model,
+      run_config: run_config
+    } do
+      stdout =
+        [
+          %{type: "agent_start"},
+          %{type: "turn_end", message: %{}, toolResults: []},
+          %{type: "agent_end", messages: []}
+        ]
+        |> Enum.map_join("\n", &Jason.encode!/1)
+        |> Kernel.<>("\n")
+
+      Stub.script(stdout: stdout)
+      assert {:ok, result} = Pi.run(instance, model, run_config)
+      assert result.tokens_input == 0
+      assert result.tokens_output == 0
+      assert result.cache_read_tokens == 0
+      assert result.cache_write_tokens == 0
+      assert result.api_cost_usd == 0.0
+    end
+
     test "handles a fixture that is already a git repo (real-repo case)", %{
       model: model,
       run_config: run_config,

@@ -77,6 +77,8 @@ defmodule SwebenchElixir.RunRecord do
       "iterations" => r.iterations,
       "tokens_input" => r.tokens_input,
       "tokens_output" => r.tokens_output,
+      "cache_read_tokens" => r.cache_read_tokens,
+      "cache_write_tokens" => r.cache_write_tokens,
       "api_cost_usd" => r.api_cost_usd,
       "stop_reason" => to_string_or_nil(r.stop_reason)
     }
