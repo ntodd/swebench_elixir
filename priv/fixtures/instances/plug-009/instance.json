@@ -1,0 +1,28 @@
+{
+  "instance_id": "plug-009",
+  "repo": "elixir-plug/plug",
+  "base_commit": "978587d6fad2bcd20913d6874b0548303735574f",
+  "source_pr": 1098,
+  "issue_title": "Plug.Static.InvalidPathError, no debugging information provided",
+  "issue_body": "Hello,\nWe have a reccuring error catched by our Sentry, with `Plug.Static` raising a `Plug.Static.InvalidPathError`.\nUnfortunately, in the stack information given, the URL at the origin of the problematic request is not specified, making it difficult to understand what is happening.\n\nIs there a way I'm missing to get this information?\nShould the error be enriched with some information about the static asset being requested?\nThanks",
+  "hints_text": "",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "fail_to_pass": [
+    {"file": "test/plug/static_test.exs", "line": 208, "name": "returns 400 for unsafe paths"}
+  ],
+  "pass_to_pass": [
+    {"file": "test/plug/static_test.exs", "line": 24, "name": "serves the file"},
+    {"file": "test/plug/static_test.exs", "line": 173, "name": "passes through on other paths"},
+    {"file": "test/plug/static_test.exs", "line": 180, "name": "passes through on non existing files"},
+    {"file": "test/plug/static_test.exs", "line": 201, "name": "passes through does not check path validity"}
+  ],
+  "pass_to_pass_rationale": "Selected pre-existing tests that exercise Plug.Static's neighboring behaviors: serving a file (happy path), passing through on non-matching paths, passing through on non-existing files, and the documented 'does not check path validity' behavior. The fix changes the InvalidPathError raise site only; if it accidentally widens or narrows when the error fires, one of these will regress.",
+  "otp_version": "28.3.2",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "verification_status": "verified",
+  "difficulty": "easy",
+  "tags": ["plug", "static", "error-message", "real-repo"],
+  "fixture_base_path": "repo"
+}
