@@ -1,0 +1,47 @@
+{
+  "base_commit": "1697c405e15bddd81f1e74a8174960f367356d7e",
+  "difficulty": "medium",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/plug/adapters/test/conn_test.exs",
+      "line": 86,
+      "name": "path not starting with slash"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "plug-002",
+  "issue_body": "I am wondering if it would make sense to insert \"/\" at the beginning of non-empty request_path.\r\n\r\nMy reasoning is this:\r\n\r\n```\r\nPlug.Conn.request_url Plug.Adapters.Test.Conn.conn(%Plug.Conn{}, :get, \"hello\", nil)\r\n\"http://www.example.comhello\"\r\n```\r\n\r\nThe path gets appended to the default host. However, I think that is inconsistent. E.g. `path_info` in this scenario is `[\"hello\"]` which is the same as when calling with the slash at the beginning. So the `request_url` should be `\"http://www.example.com/hello\"`\r\n\r\nTo add more context why I think it is useful:\r\nI was using LiveView today and when calling `live(conn, \"hello?jwt=asdf\")` it produced very strange behaviour. First mount passed the \"jwt\" => \"asdf\" but the second one did not. This is because live_view internally uses `request_url` to check if the live view is mounted at the router. This kind of error took me a lot of time to debug so I wondered if I can make live_view detect it and spare other people debugging time.\r\n\r\nWhile debugging through phoenix_live_view -> phoenix -> plug I feel that this is the first place where it makes sense to guard against forgotten \"/\".\r\n\r\nLet me know if you like the idea of adding the slash between request_path and host if it is not already there.\r\nIf you also feel it is a good idea, I am happy to make a PR!\r\n\r\nAlternatively, we could crash on request_paths that don't have \"/\" at the beginning to force everyone to use it and prevent such problems while maintaining very clean code where everyone uses the same convention with \"/\" at the beginning.",
+  "issue_title": "Plug.Conn.request_url with request_path not starting with \"/\"",
+  "otp_version": "28.3.2",
+  "pass_to_pass": [
+    {
+      "file": "test/plug/adapters/test/conn_test.exs",
+      "line": 17,
+      "name": "custom params"
+    },
+    {
+      "file": "test/plug/adapters/test/conn_test.exs",
+      "line": 81,
+      "name": "no path"
+    },
+    {
+      "file": "test/plug/adapters/test/conn_test.exs",
+      "line": 147,
+      "name": "full URL overrides existing conn.host"
+    }
+  ],
+  "pass_to_pass_rationale": "Pre-existing Plug.Adapters.Test.Conn cases that build a test conn and assert on its path/URL \u2014 the same conn construction the leading-slash fix modifies. The custom-params, empty-path, and host-override cases guard against the fix mangling paths that are empty or already correct.",
+  "repo": "elixir-plug/plug",
+  "source_issue": 1058,
+  "source_pr": 1059,
+  "tags": [
+    "plug",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
