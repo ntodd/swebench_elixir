@@ -91,9 +91,10 @@ The `instance.json` shape (see `SwebenchElixir.Instance`):
   "instance_id": "plug-003",
   "repo": "elixir-plug/plug",
   "base_commit": "200d432d...",        // SHA the PR branched from
-  "source_pr": 1218,                   // upstream PR for provenance
+  "source_pr": 1218,                   // upstream PR the patches came from
+  "source_issue": 1217,                // upstream issue the text came from (required: PRs without a linked issue are excluded)
   "issue_title": "...",
-  "issue_body": "...",                 // raw upstream issue body (PRs without linked issues are excluded)
+  "issue_body": "...",                 // raw upstream issue body
   "gold_patch_path": "gold.patch",     // or inline "gold_patch": "..."
   "test_patch_path": "test.patch",
   "fail_to_pass": [                    // tests that pass only AFTER gold is applied

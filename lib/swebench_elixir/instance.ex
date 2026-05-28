@@ -48,7 +48,12 @@ defmodule SwebenchElixir.Instance do
     # fixture sourced from a real merged PR — gives instant provenance and
     # lets reviewers cross-check the issue body against the actual GitHub
     # discussion.
-    source_pr: nil
+    source_pr: nil,
+    # Upstream issue number on `repo` that the fixture's `issue_title` /
+    # `issue_body` were taken from. Fixtures must be backed by a real linked
+    # issue (PRs without one are excluded), so this records that link and
+    # lets reviewers verify the issue text against the actual GitHub issue.
+    source_issue: nil
   ]
 
   @type test_locator :: %{file: String.t(), line: pos_integer(), name: String.t()}
@@ -72,7 +77,8 @@ defmodule SwebenchElixir.Instance do
           difficulty: String.t(),
           tags: [String.t()],
           fixture_base_path: Path.t() | nil,
-          source_pr: pos_integer() | nil
+          source_pr: pos_integer() | nil,
+          source_issue: pos_integer() | nil
         }
 
   @doc """
