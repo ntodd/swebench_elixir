@@ -146,40 +146,57 @@ If either fails the fixture is rejected — the instance is broken (lines
 drifted, gold lost to a rebase, deps don't fetch, OTP version mismatch,
 etc.) and any model failure or success against it would be uninterpretable.
 
-## Adding a new instance
+## Adding instances
 
-1. Pick a small merged bug-fix PR from a real Elixir repo with both
-   `lib/` and `test/` changes. Avoid: feature adds with no test, typo
-   fixes, multi-PR refactors. Prefer: a contained behaviour gap with a
-   tight new test.
-2. Create the directory:
-   ```
-   priv/fixtures/instances/<new-id>/
-   ```
-3. Capture the PR diff and split it into `gold.patch` (the `lib/`
-   portion) and `test.patch` (the `test/` portion). The simplest tool
-   is awk against the raw `.diff` URL:
+Fixtures are harvested from real merged PRs that close a linked upstream
+issue. The pipeline is three stages — a deterministic finder, an
+agent-driven assembly step, and the validation gate — described in full in
+`fixture-harvesting-plan.md`.
+
+### The fast path: the `add-fixtures` skill
+
+To add several at once, ask Claude Code to run the **`add-fixtures`** skill
+(`.claude/skills/add-fixtures/`) for a repo and a target count, e.g. *"add 10
+fixtures from elixir-plug/plug."* It drives the loop below, applying judgment
+about which candidates are good and committing the ones that validate.
+
+### The tasks, by hand
+
+1. **Harvest** a ranked candidate queue (merged PRs that close an issue, touch
+   2–5 `lib/`+`test/` files, aren't already used):
    ```bash
-   curl -sSL https://patch-diff.githubusercontent.com/raw/<repo>/pull/<n>.diff \
-     | awk '/^diff --git a\/lib\// { s="lib"; print > "gold.patch"; next }
-            /^diff --git a\/test\// { s="test"; print > "test.patch"; next }
-            { if (s=="lib") print >> "gold.patch"; else if (s=="test") print >> "test.patch" }'
+   mix swebench.harvest --repo elixir-plug/plug --limit 20 --out tmp/candidates.json
    ```
-4. Write `instance.json`. For `issue_body`, use the raw upstream GitHub
-   issue body when the PR links one (`Fixes #N` / `Closes #N`); fall
-   back to the PR description otherwise. Don't synthesize a polished
-   spec — real SWE-bench bodies are messy, and prescriptive hints
-   ("the fix lives in `lib/X.ex`") let weaker models cheat.
-5. Identify FAIL_TO_PASS and PASS_TO_PASS line numbers **after** the
-   test patch is applied. The fastest path: `git apply test.patch && mix
-   test test/plug/foo_test.exs` and read the failure lines out of the
-   output.
-6. Run `mix swebench.prepare_fixture <new-id>`. It will clone, fetch
-   deps, and run both controls. If it says `OK gold resolves, empty
-   does not`, the fixture is admittable.
-7. The integration suite (`mix test --only real_repo`) auto-discovers
-   any new fixture with `fixture_base_path == "repo"` — no test code
-   edits needed.
+2. **Scaffold** a draft fixture from a chosen PR — fetches the linked issue,
+   splits the diff into `gold.patch` / `test.patch`, writes a draft
+   `instance.json` under the next free id:
+   ```bash
+   mix swebench.scaffold --repo elixir-plug/plug --pr 1172
+   ```
+3. **Prepare + derive** — clone at the base commit, then run the touched test
+   files with/without the fix to fill `fail_to_pass` empirically:
+   ```bash
+   mix swebench.prepare_fixture <id> --no-validate
+   mix swebench.derive_tests <id>
+   ```
+4. **Choose `pass_to_pass`** — 2–4 pre-existing tests in the same file(s) that
+   guard the same surface (post-`test.patch` line numbers), plus a one-sentence
+   `pass_to_pass_rationale`. Set `difficulty`.
+5. **Validate** — the ground-truth gate:
+   ```bash
+   mix swebench.prepare_fixture <id>   # must print "OK  gold resolves, empty does not"
+   ```
+   Then set `verification_status: "verified"`. The integration suite (`mix test
+   --only real_repo`) auto-discovers any fixture with `fixture_base_path ==
+   "repo"` — no test code edits needed.
+
+New source repos need an entry in `priv/source_repos.json` (OTP/Elixir
+versions, external services). Repos whose tests need a service (Postgres for
+Ecto/Oban) can be harvested but **not yet validated** — the grader doesn't
+provision services.
+
+Don't synthesize a polished issue body — real SWE-bench bodies are messy, and
+prescriptive hints ("the fix lives in `lib/X.ex`") let weaker models cheat.
 
 ## Architecture
 
