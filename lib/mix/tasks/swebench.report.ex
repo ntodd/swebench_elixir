@@ -24,7 +24,7 @@ defmodule Mix.Tasks.Swebench.Report do
 
       # Compare two models across two instances, output CSV for spreadsheet
       mix swebench.report \\
-          --instance plug-001 --instance plug-002 \\
+          --instance plug-003 --instance plug-004 \\
           --model anthropic/claude-sonnet-4-6 \\
           --model anthropic/claude-haiku-4-5 \\
           --format csv > out.csv

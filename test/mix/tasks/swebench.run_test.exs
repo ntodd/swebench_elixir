@@ -13,8 +13,8 @@ defmodule Mix.Tasks.Swebench.RunTest do
       paths = Run.select_instance_paths(all: true)
 
       ids = Enum.map(paths, &Path.basename(Path.dirname(&1)))
-      assert "plug-001" in ids
-      assert "plug-012" in ids
+      assert "plug-003" in ids
+      assert "plug-010" in ids
 
       Enum.each(paths, fn p ->
         assert Path.basename(p) == "instance.json"
@@ -41,7 +41,7 @@ defmodule Mix.Tasks.Swebench.RunTest do
     end
 
     test "raises when --all finds no real-repo fixtures (empty dir)" do
-      # The real fixtures root has plug-001+; this assertion is defensive
+      # The real fixtures root has plug-003+; this assertion is defensive
       # against a future regression where --all silently runs on zero.
       paths = Run.select_instance_paths(all: true)
       assert paths != [], "regression check: --all must not silently return []"

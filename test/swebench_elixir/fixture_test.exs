@@ -6,8 +6,8 @@ defmodule SwebenchElixir.FixtureTest do
   describe "list_instances/1" do
     test "returns instance_ids found under the fixtures root" do
       ids = Fixture.list_instances(Path.expand("../../priv/fixtures/instances", __DIR__))
-      assert "plug-001" in ids
-      assert "plug-012" in ids
+      assert "plug-003" in ids
+      assert "plug-010" in ids
     end
 
     test "returns [] for a missing fixtures root" do
@@ -17,15 +17,15 @@ defmodule SwebenchElixir.FixtureTest do
 
   describe "instance_dir/1" do
     test "resolves to priv/fixtures/instances/<id>" do
-      dir = Fixture.instance_dir("plug-001")
-      assert String.ends_with?(dir, "priv/fixtures/instances/plug-001")
+      dir = Fixture.instance_dir("plug-003")
+      assert String.ends_with?(dir, "priv/fixtures/instances/plug-003")
     end
   end
 
   describe "validate/1" do
     @tag :real_repo
-    test "returns :ok when gold resolves and empty does not (plug-001)" do
-      assert {:ok, summary} = Fixture.validate("plug-001")
+    test "returns :ok when gold resolves and empty does not (plug-003)" do
+      assert {:ok, summary} = Fixture.validate("plug-003")
       assert summary.gold_resolved == true
       assert summary.empty_resolved == false
     end
@@ -88,7 +88,7 @@ defmodule SwebenchElixir.FixtureTest do
 
   describe "prepare/2" do
     test "returns :already_prepared when repo/ already exists and force is not set" do
-      assert {:ok, :already_prepared} = Fixture.prepare("plug-001", validate: false)
+      assert {:ok, :already_prepared} = Fixture.prepare("plug-003", validate: false)
     end
 
     test "returns error when the instance does not exist" do

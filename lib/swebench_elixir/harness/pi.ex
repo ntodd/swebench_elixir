@@ -205,7 +205,7 @@ defmodule SwebenchElixir.Harness.Pi do
   #    `refs/swebench/base` to that commit. Test suites use this shape via
   #    `SwebenchElixir.TestSupport.SyntheticFixture`.
   #
-  # 2. Real-repo fixture (plug-001 etc): the copied worktree is already a
+  # 2. Real-repo fixture (plug-003 etc): the copied worktree is already a
   #    clone at the pinned base SHA. `git init` is idempotent there, but
   #    `git add -A` then `git commit` would fail with "nothing to commit,
   #    working tree clean" — the working tree is already clean at the

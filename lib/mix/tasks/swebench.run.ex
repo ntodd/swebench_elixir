@@ -21,7 +21,7 @@ defmodule Mix.Tasks.Swebench.Run do
 
       # Single instance against the real Pi harness (requires ANTHROPIC_API_KEY)
       mix swebench.run \\
-          --instance priv/fixtures/instances/plug-001/instance.json \\
+          --instance priv/fixtures/instances/plug-003/instance.json \\
           --model anthropic/claude-sonnet-4-6 \\
           --harness pi
 

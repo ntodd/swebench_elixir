@@ -316,7 +316,7 @@ defmodule SwebenchElixir.Harness.PiTest do
       run_config: run_config,
       tmp: tmp
     } do
-      # Real-repo fixtures (plug-001 etc) are cloned working trees: they
+      # Real-repo fixtures (plug-003 etc) are cloned working trees: they
       # arrive with a populated .git/ and HEAD already at the base SHA.
       # The adapter must NOT try to `git init` + `git add -A` + `git commit`
       # in that situation — the working tree is clean, so `git commit`
@@ -368,7 +368,7 @@ defmodule SwebenchElixir.Harness.PiTest do
       tmp: tmp
     } do
       # Build a synthetic fixture with a vendored deps/ directory. This is
-      # how real-repo fixtures look (plug-001 etc) — deps/ is part of the
+      # how real-repo fixtures look (plug-003 etc) — deps/ is part of the
       # prepared base, and Pi must see it so `mix test` works inside its
       # worktree without re-fetching.
       fixture = Path.join(tmp, "fixture-with-deps")

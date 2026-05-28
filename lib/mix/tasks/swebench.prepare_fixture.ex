@@ -25,10 +25,10 @@ defmodule Mix.Tasks.Swebench.PrepareFixture do
   ## Examples
 
       # First-time prep of the Plug fixture
-      mix swebench.prepare_fixture plug-001
+      mix swebench.prepare_fixture plug-003
 
       # Re-prep from scratch
-      mix swebench.prepare_fixture plug-001 --force
+      mix swebench.prepare_fixture plug-003 --force
 
       # Hydrate every instance in the fixtures directory
       mix swebench.prepare_fixture --all

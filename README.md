@@ -33,7 +33,7 @@ Run a single instance under a real Pi+Claude session:
 ```bash
 export ANTHROPIC_API_KEY=...
 mix swebench.run \
-    --instance priv/fixtures/instances/plug-001/instance.json \
+    --instance priv/fixtures/instances/plug-003/instance.json \
     --model anthropic/claude-sonnet-4-6 \
     --harness pi
 ```
@@ -88,12 +88,12 @@ The `instance.json` shape (see `SwebenchElixir.Instance`):
 
 ```jsonc
 {
-  "instance_id": "plug-001",
+  "instance_id": "plug-003",
   "repo": "elixir-plug/plug",
   "base_commit": "200d432d...",        // SHA the PR branched from
-  "source_pr": 1298,                   // upstream PR for provenance
+  "source_pr": 1218,                   // upstream PR for provenance
   "issue_title": "...",
-  "issue_body": "...",                 // raw upstream issue when one exists, else PR description
+  "issue_body": "...",                 // raw upstream issue body (PRs without linked issues are excluded)
   "gold_patch_path": "gold.patch",     // or inline "gold_patch": "..."
   "test_patch_path": "test.patch",
   "fail_to_pass": [                    // tests that pass only AFTER gold is applied
@@ -216,12 +216,12 @@ are required for the default test run.
 ```json
 {
   "run_id": "AAkQmpUPBFlQaVq7",
-  "instance_id": "plug-001",
+  "instance_id": "plug-003",
   "harness": "pi-coding-agent@0.75.5",
   "model": {"provider": "anthropic", "model_id": "claude-sonnet-4-6", ...},
   "result": {
-    "model_patch": "diff --git a/lib/plug/static.ex\n...",
-    "trace_path": "/tmp/swebench-orch-plug-001-.../trace.jsonl",
+    "model_patch": "diff --git a/lib/plug/cookies.ex\n...",
+    "trace_path": "/tmp/swebench-orch-plug-003-.../trace.jsonl",
     "iterations": 6,
     "wall_clock_seconds": 51.0,
     "tokens_input": 41848,       // total input incl. cached
