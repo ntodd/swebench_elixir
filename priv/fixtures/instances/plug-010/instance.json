@@ -1,0 +1,47 @@
+{
+  "base_commit": "8f1bf1cf1a0270f7b88fd66e055c910de8adb532",
+  "difficulty": "easy",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/plug/request_id_test.exs",
+      "line": 68,
+      "name": "assigns the request id to conn.assigns when given an assignment key"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "plug-010",
+  "issue_body": "This may not be possible because it might collide with existing `private` or `assigns` assignments, but trying to use the `:request_id` right now is a bit of a pain:\r\n\r\n```elixir\r\n  def sentry_request_id(conn) do\r\n    if request_id = Keyword.get(Logger.metadata(), :request_id) do\r\n      Sentry.Context.set_request_context(%{request_id: request_id})\r\n    end\r\n\r\n    conn\r\n  end\r\n```\r\n\r\nThis would be much easier if `Plug.RequestId` also wrote the retrieved or generated `request_id` in either `:private` or `:assigns` (I know that`:private` is the correct place). It need not be called `request_id` (`plug_request_id` seems *unlikely* to have been used by anyone), but it could also be a configurable option.\r\n\r\n```elixir\r\nplug Plug.RequestId, store_as: :request_id\r\n```\r\n\r\nIf it were set up that way, the current behaviour would hold unless `store_as` (someone please give me a better name) and would do `Conn.put_private(store_as_key, request_id` or something similar.\r\n\r\nI\u2019d be happy to create a PR for this, but I wanted to gauge the temperature and get feedback before developing this.",
+  "issue_title": "Plug.RequestId: put the `request_id` in `:private` or `:assigns`?",
+  "otp_version": "28.3.2",
+  "pass_to_pass": [
+    {
+      "file": "test/plug/request_id_test.exs",
+      "line": 9,
+      "name": "generates new request id if none exists"
+    },
+    {
+      "file": "test/plug/request_id_test.exs",
+      "line": 32,
+      "name": "uses existing request id"
+    },
+    {
+      "file": "test/plug/request_id_test.exs",
+      "line": 46,
+      "name": "generates new request id in custom header"
+    }
+  ],
+  "pass_to_pass_rationale": "Pre-existing request_id_test.exs cases covering the same RequestId.call/2 surface the fix touches: default generation when no id is present, reuse of an existing valid id, and generation into a custom header. If the new :assign_as option regresses the default header/log behavior, one of these breaks.",
+  "repo": "elixir-plug/plug",
+  "source_issue": 1171,
+  "source_pr": 1172,
+  "tags": [
+    "plug",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
