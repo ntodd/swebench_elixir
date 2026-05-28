@@ -3,6 +3,7 @@
   "repo": "elixir-plug/plug",
   "base_commit": "0fa1f9262e9cfa84fa2557acec4fd9762934df61",
   "source_pr": 1245,
+  "source_issue": 1237,
   "issue_title": "Plug.Router macros and functional plugs",
   "issue_body": "I'm super new to elixir, so forgive me if the below doesn't make sense.\n\nIf I attempt to use a functional plug with the router macros e.g. `match` I get the error `** (UndefinedFunctionError) function :foo.init/1 is undefined (module :foo is not available)`. I'm pretty sure the issue is not with my plug, as it works when using the regular plug macro e.g. ` plug :foo`.\n\nMinimal reproduction below\n\n```elixir\ndefmodule Router do\n  use Plug.Router\n\n  plug :match\n  plug :dispatch\n\n  @spec foo(Plug.Conn.t(), any()) :: Plug.Conn.t()\n  def foo(conn, _opts) do\n    conn\n  end\n\n  match _, to: :foo\nend\n```\n\nIf I'm not making any errors then please consider this a feature request - The functional plugs are much more simple/concise, so it would be great to be able to use them in more places, if not everywhere, just for the sake of consistency.",
   "hints_text": "",

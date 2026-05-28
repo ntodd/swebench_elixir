@@ -7,7 +7,7 @@ defmodule SwebenchElixir.FixtureTest do
     test "returns instance_ids found under the fixtures root" do
       ids = Fixture.list_instances(Path.expand("../../priv/fixtures/instances", __DIR__))
       assert "plug-003" in ids
-      assert "plug-010" in ids
+      assert "plug-009" in ids
     end
 
     test "returns [] for a missing fixtures root" do

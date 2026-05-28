@@ -14,7 +14,7 @@ defmodule Mix.Tasks.Swebench.RunTest do
 
       ids = Enum.map(paths, &Path.basename(Path.dirname(&1)))
       assert "plug-003" in ids
-      assert "plug-010" in ids
+      assert "plug-009" in ids
 
       Enum.each(paths, fn p ->
         assert Path.basename(p) == "instance.json"

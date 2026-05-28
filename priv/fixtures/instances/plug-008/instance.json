@@ -3,6 +3,7 @@
   "repo": "elixir-plug/plug",
   "base_commit": "64d94367baa29a0477e498ce6301408108890158",
   "source_pr": 1015,
+  "source_issue": 1014,
   "issue_title": "Plug.Test.conn/3 should populate query_params",
   "issue_body": "From https://hexdocs.pm/plug/Plug.Conn.html#module-fetchable-fields\n\n> `params` - the request params, the result of merging the `:path_params` on top of `:body_params` on top of `:query_params`\n\nSo... if `params` is made with `query_params`, then `query_params` should be there as well. (note: it is possible that `params` is made only with `path_params` and in that case `query_params` should be `Unfetched{}`)\n\nCurrently `Plug.Test.conn/3` does not populate them. This results in failing tests when pattern matching on `query_params` not `params` (e.g. testing conflicting data). Workaround for this is to call `Plug.Conn.fetch_query_params/2` for now.\n\n```elixir\nPlug.Test.conn(:get, \"/\", foo: :bar) |> Map.take([:params, :body, :body_params, :query_string, :query_params])\n%{\n  body_params: %Plug.Conn.Unfetched{aspect: :body_params},\n  params: %{\"foo\" => \"bar\"},\n  query_params: %Plug.Conn.Unfetched{aspect: :query_params}, # => incorrect!\n  query_string: \"foo=bar\"\n}\n\nPlug.Test.conn(:post, \"/?a=b\", foo: :bar) |> Map.take([:params, :body, :body_params, :query_string, :query_params])\n%{\n  body_params: %{\"foo\" => :bar},\n  params: %{\"a\" => \"b\", \"foo\" => :bar},\n  query_params: %Plug.Conn.Unfetched{aspect: :query_params}, # => incorrect!\n  query_string: \"a=b\"\n}\n```",
   "hints_text": "",

@@ -3,6 +3,7 @@
   "repo": "elixir-plug/plug",
   "base_commit": "73092587c81488b5dfa09a17f62e734a688ab2b6",
   "source_pr": 1218,
+  "source_issue": 1217,
   "issue_title": "setting max_age to nil in put_resp_cookie/4 causes crash",
   "issue_body": "In the example below the cookie is set in the `/set` route but the `fetch_cookies/2` call in the `/read` route crashes because of the nil encoded `max_age`.\n\nI think we should either reject nil `max_age` in the `put_resp_cookie/4`, or gracefully handle this case as if `max_age` was not set (i.e., that max age is for the length of the session).\n\nWhat do you think?\n\nCode example:\n```elixir\nMix.install([\n  {:bandit, \"~> 1.5\"}\n])\n\ndefmodule Router do\n  use Plug.Router\n\n  plug(:set_secret)\n  plug(Plug.Logger)\n  plug(:match)\n  plug(:dispatch)\n\n  def set_secret(conn, _opts) do\n    %{conn | secret_key_base: \"somesecret\"}\n  end\n\n  get \"/set\" do\n    conn\n    |> put_resp_cookie(\"foo\", 123, sign: true, max_age: nil)\n    |> send_resp(200, \"Hello, World!\")\n  end\n\n  get \"/read\" do\n    conn = fetch_cookies(conn, signed: ~w(foo))\n    value = Map.fetch!(conn.cookies, \"foo\")\n    send_resp(conn, 200, \"Set value = #{value}\")\n  end\n\n  match _ do\n    send_resp(conn, 404, \"not found\")\n  end\nend\n\nbandit = {Bandit, plug: Router, scheme: :http, port: 4000}\n{:ok, _} = Supervisor.start_link([bandit], strategy: :one_for_one)\n\n# unless running from IEx, sleep idenfinitely so we can serve requests\nunless IEx.started?() do\n  Process.sleep(:infinity)\nend\n```",
   "hints_text": "",
