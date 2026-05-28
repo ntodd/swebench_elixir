@@ -44,6 +44,23 @@ defmodule SwebenchElixir.Fixture do
   end
 
   @doc """
+  Next available zero-padded instance id for `prefix` (e.g. `"plug"` →
+  `"plug-010"`), scanning existing `<prefix>-NNN` dirs under `root`. Starts at
+  `001` when no instance with that prefix exists yet.
+  """
+  @spec next_instance_id(String.t(), Path.t()) :: String.t()
+  def next_instance_id(prefix, root \\ fixtures_root()) do
+    max =
+      list_instances(root)
+      |> Enum.map(&Regex.run(~r/^#{Regex.escape(prefix)}-(\d+)$/, &1))
+      |> Enum.reject(&is_nil/1)
+      |> Enum.map(fn [_, n] -> String.to_integer(n) end)
+      |> Enum.max(fn -> 0 end)
+
+    "#{prefix}-#{String.pad_leading(Integer.to_string(max + 1), 3, "0")}"
+  end
+
+  @doc """
   Absolute path to a single instance's fixture directory.
   """
   @spec instance_dir(String.t()) :: Path.t()

@@ -1,0 +1,12 @@
+{
+  "elixir-plug/plug":               { "otp": "28.3.2", "elixir": "1.19.5", "services": [] },
+  "phoenixframework/phoenix":       { "otp": "27.2",   "elixir": "1.18.1", "services": [] },
+  "phoenixframework/phoenix_live_view": { "otp": "27.2", "elixir": "1.18.1", "services": [] },
+  "mtrudel/bandit":                 { "otp": "27.2",   "elixir": "1.18.1", "services": [] },
+  "dashbitco/broadway":             { "otp": "27.2",   "elixir": "1.18.1", "services": [] },
+  "elixir-mint/mint":               { "otp": "27.2",   "elixir": "1.18.1", "services": [] },
+  "rrrene/credo":                   { "otp": "27.2",   "elixir": "1.18.1", "services": [] },
+  "elixir-ecto/ecto":               { "otp": "27.2",   "elixir": "1.18.1", "services": ["postgres:15"] },
+  "oban-bg/oban":                   { "otp": "27.2",   "elixir": "1.18.1", "services": ["postgres:15"] },
+  "ash-project/ash":                { "otp": "27.2",   "elixir": "1.18.1", "services": ["postgres:15"] }
+}

@@ -32,16 +32,6 @@ defmodule SwebenchElixir.Harvest do
   }
   """
 
-  # Repos whose test suites need an external service the grader can't yet
-  # provision (see Grader — external_services is recorded but never acted on).
-  # Harvesting still works; the warning flags that the results aren't gradable
-  # until service provisioning lands.
-  @service_backed MapSet.new([
-                    "elixir-ecto/ecto",
-                    "oban-bg/oban",
-                    "ash-project/ash"
-                  ])
-
   @type candidate :: %{
           repo: String.t(),
           source_pr: pos_integer(),
@@ -58,7 +48,7 @@ defmodule SwebenchElixir.Harvest do
 
   @doc "True if the repo's tests need an external service the grader can't provision yet."
   @spec service_backed?(String.t()) :: boolean()
-  def service_backed?(repo), do: MapSet.member?(@service_backed, repo)
+  def service_backed?(repo), do: SwebenchElixir.SourceRepos.service_backed?(repo)
 
   @doc """
   Harvest and rank candidates for `repo` (an `"owner/name"` slug).
@@ -253,6 +243,51 @@ defmodule SwebenchElixir.Harvest do
       fetch_pages(owner, name, repo, next, acc, cap)
     else
       acc
+    end
+  end
+
+  @graphql_one """
+  query($owner:String!, $name:String!, $number:Int!) {
+    repository(owner:$owner, name:$name) {
+      pullRequest(number: $number) {
+        number title mergedAt additions deletions changedFiles
+        mergeCommit { parents(first: 1) { nodes { oid } } }
+        closingIssuesReferences(first: 5) { nodes { number title body } }
+        files(first: 100) { nodes { path } }
+        reviews { totalCount }
+      }
+    }
+  }
+  """
+
+  @doc """
+  Fetch and normalize a single PR by number (used by `mix swebench.scaffold`).
+  Raises if the `gh` call fails.
+  """
+  @spec fetch_pr(String.t(), pos_integer()) :: map()
+  def fetch_pr(repo, number) do
+    [owner, name] = String.split(repo, "/", parts: 2)
+
+    args = [
+      "api",
+      "graphql",
+      "-f",
+      "query=#{@graphql_one}",
+      "-F",
+      "owner=#{owner}",
+      "-F",
+      "name=#{name}",
+      "-F",
+      "number=#{number}"
+    ]
+
+    case System.cmd("gh", args, stderr_to_stdout: true) do
+      {out, 0} ->
+        node = get_in(Jason.decode!(out), ["data", "repository", "pullRequest"])
+        node && normalize_node(node, repo)
+
+      {out, code} ->
+        raise "gh api graphql failed (exit #{code}): #{out}"
     end
   end
 

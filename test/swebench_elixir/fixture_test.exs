@@ -22,6 +22,23 @@ defmodule SwebenchElixir.FixtureTest do
     end
   end
 
+  describe "next_instance_id/2" do
+    @tag :tmp_dir
+    test "returns the next zero-padded id for a prefix", %{tmp_dir: root} do
+      File.mkdir_p!(Path.join(root, "plug-003"))
+      File.mkdir_p!(Path.join(root, "plug-009"))
+      File.mkdir_p!(Path.join(root, "phoenix-001"))
+
+      assert Fixture.next_instance_id("plug", root) == "plug-010"
+      assert Fixture.next_instance_id("phoenix", root) == "phoenix-002"
+    end
+
+    @tag :tmp_dir
+    test "starts at 001 for an unseen prefix", %{tmp_dir: root} do
+      assert Fixture.next_instance_id("ecto", root) == "ecto-001"
+    end
+  end
+
   describe "validate/1" do
     @tag :real_repo
     test "returns :ok when gold resolves and empty does not (plug-003)" do
