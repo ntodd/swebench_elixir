@@ -62,10 +62,36 @@ defmodule SwebenchElixir.Fixture do
 
   @doc """
   Absolute path to a single instance's fixture directory.
+
+  Note: this is built on `Application.app_dir/2`, whose `priv` is a symlink
+  into `_build`. The path is correct for file IO; for a human-facing display
+  of the source location, pass it through `resolve_symlinks/1`.
   """
   @spec instance_dir(String.t()) :: Path.t()
   def instance_dir(instance_id) do
     Path.join(fixtures_root(), instance_id)
+  end
+
+  @doc """
+  Resolve symlinked components of an absolute `path` to their real location.
+
+  Used to display the true source path of a fixture dir rather than the
+  `_build/.../priv` symlink that `instance_dir/1` returns. Resolves one link
+  level per component (enough for the `priv` symlink); not a full recursive
+  `realpath`.
+  """
+  @spec resolve_symlinks(Path.t()) :: Path.t()
+  def resolve_symlinks(path) do
+    path
+    |> Path.split()
+    |> Enum.reduce("/", fn part, acc ->
+      joined = Path.join(acc, part)
+
+      case File.read_link(joined) do
+        {:ok, target} -> Path.expand(target, acc)
+        _ -> joined
+      end
+    end)
   end
 
   @doc """

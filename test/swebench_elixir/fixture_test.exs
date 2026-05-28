@@ -22,6 +22,25 @@ defmodule SwebenchElixir.FixtureTest do
     end
   end
 
+  describe "resolve_symlinks/1" do
+    @tag :tmp_dir
+    test "resolves a symlinked path component to its real location", %{tmp_dir: root} do
+      real = Path.join(root, "real")
+      File.mkdir_p!(Path.join(real, "sub"))
+      link = Path.join(root, "link")
+      :ok = File.ln_s(real, link)
+
+      assert Fixture.resolve_symlinks(Path.join(link, "sub")) == Path.join(real, "sub")
+    end
+
+    @tag :tmp_dir
+    test "leaves a symlink-free path unchanged", %{tmp_dir: root} do
+      dir = Path.join(root, "plain")
+      File.mkdir_p!(dir)
+      assert Fixture.resolve_symlinks(dir) == dir
+    end
+  end
+
   describe "next_instance_id/2" do
     @tag :tmp_dir
     test "returns the next zero-padded id for a prefix", %{tmp_dir: root} do

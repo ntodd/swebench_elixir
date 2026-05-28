@@ -66,7 +66,7 @@ defmodule Mix.Tasks.Swebench.Scaffold do
     Mix.shell().info("""
 
     scaffolded #{id}  (#{repo}#PR#{pr} -> issue ##{issue.number})
-      #{dir}
+      #{Fixture.resolve_symlinks(dir)}
     next:
       mix swebench.prepare_fixture #{id}    # clone + deps
       mix swebench.derive_tests #{id}       # fill fail_to_pass
