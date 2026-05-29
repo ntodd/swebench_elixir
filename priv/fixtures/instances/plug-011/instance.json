@@ -1,0 +1,57 @@
+{
+  "base_commit": "93c75e66100c216df2bcf06f35c3aeec076d0301",
+  "difficulty": "medium",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/plug/conn/cookies_test.exs",
+      "line": 68,
+      "name": "encodes with :same_site option :none"
+    },
+    {
+      "file": "test/plug/conn/cookies_test.exs",
+      "line": 58,
+      "name": "encodes with :same_site option :lax"
+    },
+    {
+      "file": "test/plug/conn/cookies_test.exs",
+      "line": 63,
+      "name": "encodes with :same_site option :strict"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "plug-011",
+  "issue_body": "The SameSite cookie attribute is a relatively new mechanism to state that a cookie should not be sent cross-site. This can provide some protection against Cross-Site Request Forgery (CSRF) attacks. \r\n\r\nOne security problem for cookies is that they have so-called [Ambient Authority](https://tools.ietf.org/html/rfc6265#section-8.2). That means that the browser will always attach valid cookies to any request, also cross-site requests. Those cookies can potentially authenticate the user, even though the request was not initiated by the user, but by a third party, e.g. a malicious web page.\r\n\r\nThe SameSite cookie attribute can prevent cookies from being sent cross-site in supported browsers. See the [MDN reference for SameSite cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#SameSite_cookies) for the definition of the `SameSite=Lax`, `SameSite=Strict` and `SameSite=None` attribute values.\r\n\r\n[Some web browsers are migrating to use a default of SameSite=Lax](https://web.dev/samesite-cookies-explained/#changes-to-the-default-behavior-without-samesite) for cookies that do not specify any `SameSite` attribute. See also the [Incrementally Better Cookies](https://tools.ietf.org/html/draft-west-cookie-incrementalism-00) draft.\r\n\r\nIt would be good to have SameSite cookie support in Plug, and I have a PR in progress. \r\n\r\n\r\nReferences:\r\n- [MDN: Cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#SameSite_cookies)\r\n- [Same site cookies explained](https://web.dev/samesite-cookies-explained/)\r\n- [Incrementally better cookies](https://web.dev/samesite-cookies-explained/#changes-to-the-default-behavior-without-samesite)",
+  "issue_title": "Support SameSite cookies",
+  "otp_version": "28.3.2",
+  "pass_to_pass": [
+    {
+      "file": "test/plug/conn/cookies_test.exs",
+      "line": 36,
+      "name": "encodes the cookie"
+    },
+    {
+      "file": "test/plug/conn/cookies_test.exs",
+      "line": 41,
+      "name": "encodes with :path option"
+    },
+    {
+      "file": "test/plug/conn/cookies_test.exs",
+      "line": 73,
+      "name": "encodes with :http_only option, which defaults to true"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise Plug.Conn.Cookies.encode/2 attribute handling (path, http_only, base cookie) that the :same_site option extends, guarding against regressions in existing cookie encoding.",
+  "repo": "elixir-plug/plug",
+  "source_issue": 926,
+  "source_pr": 928,
+  "tags": [
+    "plug",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}

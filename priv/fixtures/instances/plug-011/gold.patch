@@ -1,0 +1,55 @@
+diff --git a/lib/plug/conn.ex b/lib/plug/conn.ex
+index 7148591a..058bca0a 100644
+--- a/lib/plug/conn.ex
++++ b/lib/plug/conn.ex
+@@ -1445,6 +1445,8 @@ defmodule Plug.Conn do
+       non-standard cookie attributes.
+     * `:signed` - when true, signs the cookie
+     * `:encrypted` - when true, encrypts the cookie
++    * `:same_site` - set the cookie SameSite attribute to a string value.
++      If no string value is set, the attribute is omitted.
+ 
+   """
+   @spec put_resp_cookie(t, binary, any(), Keyword.t()) :: t
+diff --git a/lib/plug/conn/cookies.ex b/lib/plug/conn/cookies.ex
+index 8fbe3045..77a1659c 100644
+--- a/lib/plug/conn/cookies.ex
++++ b/lib/plug/conn/cookies.ex
+@@ -61,6 +61,7 @@ defmodule Plug.Conn.Cookies do
+       emit_if(opts[:max_age], &encode_max_age(&1, opts)),
+       emit_if(Map.get(opts, :secure, false), "; secure"),
+       emit_if(Map.get(opts, :http_only, true), "; HttpOnly"),
++      emit_if(Map.get(opts, :same_site, nil), &encode_same_site/1),
+       emit_if(opts[:extra], &["; ", &1])
+     ])
+   end
+@@ -71,6 +72,8 @@ defmodule Plug.Conn.Cookies do
+     ["; expires=", rfc2822(time), "; max-age=", Integer.to_string(max_age)]
+   end
+ 
++  defp encode_same_site(value) when is_binary(value), do: "; SameSite=#{value}"
++
+   defp emit_if(value, fun_or_string) do
+     cond do
+       !value ->
+diff --git a/lib/plug/session.ex b/lib/plug/session.ex
+index d765c93b..c2c41416 100644
+--- a/lib/plug/session.ex
++++ b/lib/plug/session.ex
+@@ -27,6 +27,7 @@ defmodule Plug.Session do
+     * `:path` - see `Plug.Conn.put_resp_cookie/4`;
+     * `:secure` - see `Plug.Conn.put_resp_cookie/4`;
+     * `:http_only` - see `Plug.Conn.put_resp_cookie/4`;
++    * `:same_site` - see `Plug.Conn.put_resp_cookie/4`;
+     * `:extra` - see `Plug.Conn.put_resp_cookie/4`;
+ 
+   Additional options can be given to the session store, see the store's
+@@ -40,7 +41,7 @@ defmodule Plug.Session do
+   alias Plug.Conn
+   @behaviour Plug
+ 
+-  @cookie_opts [:domain, :max_age, :path, :secure, :http_only, :extra]
++  @cookie_opts [:domain, :max_age, :path, :secure, :http_only, :extra, :same_site]
+ 
+   def init(opts) do
+     store = Plug.Session.Store.get(Keyword.fetch!(opts, :store))
