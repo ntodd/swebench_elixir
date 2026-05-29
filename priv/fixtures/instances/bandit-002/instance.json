@@ -1,0 +1,47 @@
+{
+  "base_commit": "fd8e0225f6fab4737d63575d867fe29ff646ffe1",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/initial_handler_test.exs",
+      "line": 22,
+      "name": "disabling protocols requests refuses connection on HTTP/2 request if so configured"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-002",
+  "issue_body": "Hey, I'm not sure if it's a bug or I'm misunderstanding things. We're adding ALPN support to Finch and I wanted to test it against a web server _without_ HTTP/2.\r\n\r\nIn the following snippet I'm using Mint with `protocols: [:http1, :http2]` against Bandit with `http_2_options: [enabled: false]`:\r\n\r\n```elixir\r\nMix.install([\r\n  :mint,\r\n  :bandit\r\n])\r\n\r\ndefmodule Main do\r\n  def main do\r\n    unless File.exists?(\"selfsigned.pem\") do\r\n      File.write!(\"selfsigned.pem\", \"\"\"\r\n      -----BEGIN CERTIFICATE-----\r\n      MIICzjCCAbYCCQDM0i9xf9D8qTANBgkqhkiG9w0BAQsFADApMQswCQYDVQQGEwJJ\r\n      VDELMAkGA1UECAwCUk0xDTALBgNVBAcMBFJvbWUwHhcNMTcxMjI4MTAzMTE1WhcN\r\n      MTgxMjI4MTAzMTE1WjApMQswCQYDVQQGEwJJVDELMAkGA1UECAwCUk0xDTALBgNV\r\n      BAcMBFJvbWUwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQC6lBy3mpfB\r\n      UrtclV/PFOM8OGiBNYVZmNJmZqCZCl2LQE5ekPrJ2Fh+zkcJcO19OxmseN+2F7VT\r\n      zCYarty+h5ZXzNUmUcI2Ld60mfYwEfMjQRa4Tmp0K5PkphJ2gG9n9QOhFxky7KWz\r\n      C84oe7Zm8iGni6wAQEEBOdo/qTCfGbPHzd39WUV+9Aft8HeDUcnpMhO6vXWDT3Yh\r\n      658p04rXLzj8auyAZpfSq61x9ZS4WQYWB5vRLsJ4/V51RVGfA5nJYFKJ+cwZR4Hz\r\n      bTRVc34rXaZS9ggIp8ktqL14NO6jfo9/dRng4RcTmkKMxU+0pWdTNZ7iPJX46/xM\r\n      0XGxEd+7X4uHAgMBAAEwDQYJKoZIhvcNAQELBQADggEBABygqnZTQ4dsd5EFQKF7\r\n      UT7ZfKi9a65e+iDGHikhUjHc+hSUMXFyP5RjpN6Z+4igi9LuWhJFZ0dqSZxDwCYG\r\n      RdrMZSM/2yTBLKVdgcKXPuiV5eFPXHmYm39ru/WpNEqR/P28Q50xz/HJRoFhg3Qe\r\n      AIlncG+v6AaUAKD8Qj6IZOLIVJuMaT8ONsDaa2LJiAz5uzKwgijEWiw7m83dvqGi\r\n      FHkrj9/l5SQQVLGej/74Av+OFmMRI6nPc5lIu39atMRxsiPubrcQOVZmXZxRSEg8\r\n      P7k3nBjtxCUhAnokjRqv/4rYfm8hvbqiRnL3rmtLlM1IF2L37nOqnfGo2NikjV+G\r\n      1hU=\r\n      -----END CERTIFICATE-----\r\n      \"\"\")\r\n    end\r\n\r\n    unless File.exists?(\"selfsigned_key.pem\") do\r\n      File.write!(\"selfsigned_key.pem\", \"\"\"\r\n      -----BEGIN PRIVATE KEY-----\r\n      MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC6lBy3mpfBUrtc\r\n      lV/PFOM8OGiBNYVZmNJmZqCZCl2LQE5ekPrJ2Fh+zkcJcO19OxmseN+2F7VTzCYa\r\n      rty+h5ZXzNUmUcI2Ld60mfYwEfMjQRa4Tmp0K5PkphJ2gG9n9QOhFxky7KWzC84o\r\n      e7Zm8iGni6wAQEEBOdo/qTCfGbPHzd39WUV+9Aft8HeDUcnpMhO6vXWDT3Yh658p\r\n      04rXLzj8auyAZpfSq61x9ZS4WQYWB5vRLsJ4/V51RVGfA5nJYFKJ+cwZR4HzbTRV\r\n      c34rXaZS9ggIp8ktqL14NO6jfo9/dRng4RcTmkKMxU+0pWdTNZ7iPJX46/xM0XGx\r\n      Ed+7X4uHAgMBAAECggEAW+VNi6UJ778m5z/vU5iPH38NAe7xgiLCJouPuDEhx89h\r\n      ijRQQZBcbgB9fonvfwnX6FoUnaRpvB9F+Uh9Ex7HDvGlXl1Qkczf7wYR+rUskwWh\r\n      AiAlUJiSHEErwNAbjxFfuz0cPTfPmTNMVCYyvduudc5WZj0/hzIOa+KSPxqysMq+\r\n      kVEuoKm4yzVpbsvfVjGFhYyetFfqbURZ1d0EONGNiYCtwVPTP+gvcjeMTdgGMno4\r\n      cpPHFF5RYsfnG/koaARHbOBtFrnkERpmABfsSL6DzwWtQys/ghxwaL2ZhjhdgbXO\r\n      9vjstnXso9mjCAxVZaATyCs6QKXCn//T9BLRkutz+QKBgQDhlwuz2Df7TZwsCOqM\r\n      PoYn0GhsY/hHupifEiWvDDtkGCAPuiw48HtCe1aCXFCtbSN/6E3Wdm7ZnG2q7RMY\r\n      R5jxEEhnrBGEN7JQhAZPdktndVbupOXMgnGdiz/7nwHPCCghr3X/mdPWY0isMqx/\r\n      T7Bl1bv2C5ipOAqHUER7AKd6awKBgQDTus7n3mwYQusGBqhygmpqOr/5JmTjOcFb\r\n      fGbyuOE9JntLSGR6mJhlfOYQiESvFhBZEOtw4eDh/n7r8LnV48x6D009466hBY3+\r\n      Fs5jTq+Ah2a9gxCRhSfUdEXhrJct+YHEjI+BNvXlUs/2D/y3rvc/2f+qa6nzegTI\r\n      1NcmtlEyVQKBgE2dPjV+KqSXqyerWacuy9Fe7s58BqwHEwOHptd3CegCNOW0VAqz\r\n      EnVpIfZv9IH2jsQvFLi4vqK4IzMvpeYwm/o0c/TXSp+G2h7BjbpBJOhPgr1Qlo+q\r\n      QZTGmBjmOCUW1VfhmmN6dVvJhPNZ6+dRb4tZ4fVhQADYeybbAvSe4QBJAoGAbn1V\r\n      6/pOPnrtWr+ut9MG5VizRbmbfFhvZuaMcq24HMkwHiExDikDnjKHfKkf7p58+X2y\r\n      372ANW8xnL6Ku+uckTXbASkHwE+9wZL1MS2muFPwcYUr6ESsfFoQ/aurWPqTlZYk\r\n      bTHZMEr+61F8d/5+WHvSx4RXtA9A3+zyOel6heECgYEAxqgiod1asd9g6Ao0vQ5Q\r\n      YIQihF9Qq15stxj5H0qnBskvDKwS+He8GKjMUJjJss0gD43KCYhRvE8bmMD+rgVJ\r\n      oy8Hp5oGeMVUHMG7ly8vdAj01RWxU2oIL5wlk3hX+4Pb6XyAN+NuCTMCQ8XukfTf\r\n      AyfpMLycjN7uWN86CdTv/YY=\r\n      -----END PRIVATE KEY-----\r\n      \"\"\")\r\n    end\r\n\r\n    defmodule MyPlug do\r\n      def init(options) do\r\n        options\r\n      end\r\n\r\n      def call(conn, _) do\r\n        {adapter, _} = conn.adapter\r\n        Plug.Conn.send_resp(conn, 200, inspect(adapter))\r\n      end\r\n    end\r\n\r\n    {:ok, _} =\r\n      Bandit.start_link(\r\n        scheme: :https,\r\n        port: 4000,\r\n        plug: MyPlug,\r\n        certfile: Path.expand(\"selfsigned.pem\"),\r\n        keyfile: Path.expand(\"selfsigned_key.pem\"),\r\n        http_2_options: [enabled: false]\r\n      )\r\n\r\n    {:ok, conn} =\r\n      Mint.HTTP.connect(:https, \"localhost\", 4000,\r\n        transport_opts: [\r\n          verify: :verify_none\r\n        ],\r\n        mode: :passive,\r\n        protocols: [:http1, :http2]\r\n      )\r\n\r\n    case Mint.HTTP.request(conn, \"GET\", \"/\", [], \"\") do\r\n      {:ok, _conn, ref} ->\r\n        IO.inspect(ref)\r\n\r\n      {:error, _conn, exception} ->\r\n        raise exception\r\n    end\r\n  end\r\nend\r\n\r\nMain.main()\r\n```\r\n\r\nIt raises:\r\n\r\n```\r\n15:48:24.913 [info] Running Main.MyPlug with Bandit 1.1.0 at 0.0.0.0:4000 (https)\r\n** (Mint.TransportError) socket closed\r\n    req.exs:99: Main.main/0\r\n    req.exs:104: (file)\r\n```\r\n\r\nRunning curl against this server:\r\n\r\n```\r\n$ curl --insecure -v http://localhost:4000\r\n*   Trying 127.0.0.1:4000...\r\n* Connected to localhost (127.0.0.1) port 4000 (#0)\r\n> GET / HTTP/1.1\r\n> Host: localhost:4000\r\n> User-Agent: curl/8.1.2\r\n> Accept: */*\r\n>\r\n* Received HTTP/0.9 when not allowed\r\n* Closing connection 0\r\ncurl: (1) Received HTTP/0.9 when not allowed\r\n```",
+  "issue_title": "Disabling HTTP/2 causes client errors",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/initial_handler_test.exs",
+      "line": 14,
+      "name": "closes connection on HTTP/1 request if so configured"
+    },
+    {
+      "file": "test/bandit/initial_handler_test.exs",
+      "line": 66,
+      "name": "sets up the HTTP/2 handler"
+    },
+    {
+      "file": "test/bandit/initial_handler_test.exs",
+      "line": 80,
+      "name": "closes with an error if HTTP2 is attempted over a HTTP/1.1 connection"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise initial-handler protocol selection (HTTP/1 vs HTTP/2 setup) that the disable-HTTP/2 config path the fix touches, guarding normal handler setup.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 262,
+  "source_pr": 263,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
