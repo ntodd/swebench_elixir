@@ -1,0 +1,52 @@
+{
+  "base_commit": "4a59951b8e6d25a1b884334f72309365bbd89979",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/credo/check/consistency/multi_alias_import_require_use_test.exs",
+      "line": 104,
+      "name": "it should report errors when the multi and single syntaxes are mixed (two files, one multi-module)"
+    },
+    {
+      "file": "test/credo/check/consistency/multi_alias_import_require_use_test.exs",
+      "line": 65,
+      "name": "it should NOT report errors when there are multiple modules in the same file when the multi syntax is used consistently"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "credo-008",
+  "issue_body": "### Precheck\r\n\r\n* Proposals for new features should be submitted via: https://github.com/rrrene/credo-proposals\r\n* For bugs, please do a quick search and make sure the bug has not yet been reported here\r\n   * I have not found any other issue about MultiAlias used in files with multiple modules\r\n\r\n### Environment\r\n\r\n* Credo version (`mix credo -v`): 1.6.7\r\n* Erlang/Elixir version (`elixir -v`): 1.13.4-otp-25 and 1.12.3-otp-24\r\n* Operating system: Ubuntu 22 and macOS Ventura\r\n\r\n### What were you trying to do?\r\n\r\nExample repository: https://github.com/ZeLarpMaster/CredoMultiAliasExample\r\n\r\nTL;DR in a single file:\r\n\r\n```elixir\r\ndefmodule CredoMultiAliasExample.Bar do\r\n  @moduledoc \"This module aliases another module\"\r\n\r\n  alias CredoMultiAliasExample.Foo\r\nend\r\n\r\ndefmodule CredoMultiAliasExample.Baz do\r\n  @moduledoc \"This module aliases a different module under the same parent\"\r\n\r\n  alias CredoMultiAliasExample.Bar\r\nend\r\n```\r\n\r\nMoving the 2nd `defmodule` into its own file fixes the issue even though that's effectively the same thing.\r\n\r\n### Expected outcome\r\n\r\nNo issues found\r\n\r\n### Actual outcome\r\n\r\n>   Consistency\r\n\u2503\r\n\u2503 [C] \u2197 Most of the time you are using the multi-alias/require/import/use syntax, but here you are using multiple single\r\n\u2503       directives\r\n\u2503       lib/credo_multi_alias_example.ex:16 #(CredoMultiAliasExample.Baz)",
+  "issue_title": "False positive on MultiAliasImportRequireUse when using multiple modules in same file",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/credo/check/consistency/multi_alias_import_require_use_test.exs",
+      "line": 58,
+      "name": "it should NOT report errors when the multi syntax is used consistently"
+    },
+    {
+      "file": "test/credo/check/consistency/multi_alias_import_require_use_test.exs",
+      "line": 79,
+      "name": "it should NOT report errors when the single syntax is used consistently"
+    },
+    {
+      "file": "test/credo/check/consistency/multi_alias_import_require_use_test.exs",
+      "line": 97,
+      "name": "it should report errors when the multi and single syntaxes are mixed"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise MultiAliasImportRequireUse consistent/mixed reporting around the multi-module false-positive fix.",
+  "repo": "rrrene/credo",
+  "source_issue": 1023,
+  "source_pr": 1095,
+  "tags": [
+    "credo",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
