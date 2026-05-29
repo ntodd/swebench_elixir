@@ -1,0 +1,47 @@
+{
+  "base_commit": "2dd646a258f7caed9c5363817fd43f6570b976a3",
+  "difficulty": "easy",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/credo/check/readability/alias_as_test.exs",
+      "line": 48,
+      "name": "it should not raise on alias __MODULE__, as: Foo"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "credo-009",
+  "issue_body": "(PR with fix incoming)\r\n\r\n### What were you trying to do?\r\n\r\nEnable `AliasAs` check on a project that had `alias __MODULE__, as: Foo`\r\n\r\n### Expected outcome\r\n\r\nSuccessfully warns about use of alias as\r\n\r\n### Actual outcome\r\n\r\nCredo crashes without indication as to why",
+  "issue_title": "alias __MODULE__, as: Foo crashes AliasAs check",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/credo/check/readability/alias_as_test.exs",
+      "line": 6,
+      "name": "it should NOT report violation"
+    },
+    {
+      "file": "test/credo/check/readability/alias_as_test.exs",
+      "line": 17,
+      "name": "it should report a violation"
+    },
+    {
+      "file": "test/credo/check/readability/alias_as_test.exs",
+      "line": 30,
+      "name": "it should report multiple violations"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise AliasAs report behavior around the __MODULE__ crash fix.",
+  "repo": "rrrene/credo",
+  "source_issue": 710,
+  "source_pr": 711,
+  "tags": [
+    "credo",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
