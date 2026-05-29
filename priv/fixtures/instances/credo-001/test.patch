@@ -1,0 +1,14 @@
+diff --git a/test/credo/check/warning/unsafe_to_atom_test.exs b/test/credo/check/warning/unsafe_to_atom_test.exs
+index 18055928f..1efd6cce2 100644
+--- a/test/credo/check/warning/unsafe_to_atom_test.exs
++++ b/test/credo/check/warning/unsafe_to_atom_test.exs
+@@ -10,6 +10,9 @@ defmodule Credo.Check.Warning.UnsafeToAtomTest do
+   test "it should NOT report expected code" do
+     """
+     defmodule CredoSampleModule do
++      @test_module_attribute String.to_atom("foo")
++      @test_module_attribute2 Jason.decode("", keys: :atoms)
++
+       def convert_module(parameter) do
+         Module.safe_concat(__MODULE__, parameter)
+       end

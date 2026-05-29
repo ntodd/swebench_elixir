@@ -1,0 +1,15 @@
+diff --git a/lib/credo/check/warning/unsafe_to_atom.ex b/lib/credo/check/warning/unsafe_to_atom.ex
+index 2cf3a941f..87044ad49 100644
+--- a/lib/credo/check/warning/unsafe_to_atom.ex
++++ b/lib/credo/check/warning/unsafe_to_atom.ex
+@@ -41,6 +41,10 @@ defmodule Credo.Check.Warning.UnsafeToAtom do
+     Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+   end
+ 
++  defp traverse({:@, _, _}, issues, _) do
++    {nil, issues}
++  end
++
+   defp traverse({{:., _loc, call}, meta, args} = ast, issues, issue_meta) do
+     case get_forbidden_call(call, args) do
+       {bad, suggestion} ->

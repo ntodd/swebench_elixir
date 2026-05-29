@@ -1,0 +1,47 @@
+{
+  "base_commit": "e99e2afb84679ff5d1ca7a748d00a35c74e964d1",
+  "difficulty": "easy",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/credo/check/warning/unsafe_to_atom_test.exs",
+      "line": 10,
+      "name": "it should NOT report expected code"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "credo-001",
+  "issue_body": "### Precheck\r\n\r\n* Proposals for new features should be submitted via: https://github.com/rrrene/credo-proposals\r\n* For bugs, please do a quick search and make sure the bug has not yet been reported here\r\n\r\n### Environment\r\n\r\n* Credo version (`mix credo -v`): 1.2.2\r\n* Erlang/Elixir version (`elixir -v`): Elixir 1.10.1 (compiled with Erlang/OTP 22)\r\n* Operating system: archlinux\r\n\r\n### What were you trying to do?\r\n\r\nI load a JSON file into a module attribute at compile time, like this:\r\n```\r\n@lut Jason.decode!(File.read!(\"priv/data/prime_lut.json\"), keys: :atoms)\r\n```\r\n\r\n### Expected outcome\r\n\r\nCredo should understand that this code is only run once, at compile time, and not complain\r\n\r\n### Actual outcome\r\n\r\nCredo warns:\r\n```\r\n\u2503 [W] \u2197 Prefer Jason.decode!(..., keys: :atoms!) over Jason.decode!(..., keys: \r\n\u2503       :atoms) to avoid creating atoms at runtime\r\n```\r\n",
+  "issue_title": "Credo warns about creating atoms at runtime in compile time code",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/credo/check/warning/unsafe_to_atom_test.exs",
+      "line": 50,
+      "name": "it should report a violation"
+    },
+    {
+      "file": "test/credo/check/warning/unsafe_to_atom_test.exs",
+      "line": 130,
+      "name": "it should not report a violation on Jason.decode without keys with a partial application"
+    },
+    {
+      "file": "test/credo/check/warning/unsafe_to_atom_test.exs",
+      "line": 236,
+      "name": "it should report a violation on Jason.decode with keys: :atoms!with a partial application"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise the UnsafeToAtom check's report/no-report behavior the false-positive fix touches.",
+  "repo": "rrrene/credo",
+  "source_issue": 749,
+  "source_pr": 763,
+  "tags": [
+    "credo",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
