@@ -153,6 +153,22 @@ issue. The pipeline is three stages — a deterministic finder, an
 agent-driven assembly step, and the validation gate — described in full in
 `fixture-harvesting-plan.md`.
 
+### Target repos
+
+Service-free libraries on the Elixir 1.19 / OTP 28 toolchain (no Postgres,
+etc.) are the harvestable set — they're the ones the grader can validate today:
+
+- **`elixir-plug/plug`** — **exhausted.** All ~664 PRs have been harvested; the
+  repo yields no further gradeable instances. Of its 12 linked-issue candidates,
+  the rest were either too old to compile on the pinned toolchain, no longer
+  reproduce on Elixir 1.19, leaked the fix in the issue text, or were pure
+  feature/refactor PRs. Don't re-harvest it.
+- **`mtrudel/bandit`**, **`elixir-mint/mint`**, **`rrrene/credo`**,
+  **`phoenixframework/phoenix`**, **`phoenixframework/phoenix_live_view`**,
+  **`dashbitco/broadway`** — service-free and not yet mined; next targets.
+- **`elixir-ecto/ecto`**, **`oban-bg/oban`**, **`ash-project/ash`** — require a
+  service (Postgres), so harvestable but **not yet validatable** (see below).
+
 ### The fast path: the `add-fixtures` skill
 
 To add several at once, ask Claude Code to run the **`add-fixtures`** skill
