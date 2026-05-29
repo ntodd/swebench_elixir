@@ -1,0 +1,57 @@
+{
+  "base_commit": "9b71290c3c225e88d536c4338a04578ed30d10ab",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http2/protocol_test.exs",
+      "line": 1664,
+      "name": "origin-form request target (no :authority header, RFC9113\u00a78.3.1) uses :scheme even if it does not match transport"
+    },
+    {
+      "file": "test/bandit/http2/protocol_test.exs",
+      "line": 1944,
+      "name": "absolute-form request target (with :authority header, RFC9112\u00a73.2.2) uses :scheme even if it does not match transport"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 204,
+      "name": "absolute-form request target (RFC9112\u00a73.2.2) uses request-line scheme even if it does not match the transport"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-001",
+  "issue_body": "We have Bandit running fine under HTTP/1 with our Envoy App Mesh setup, but see the following error when trying to switch to HTTP/2:\r\n```\r\nBandit.HTTP2.Stream.StreamError request target scheme does not agree with transport\r\n```\r\n\r\nThe error is reported as coming from this line, but I'm not sure where to go after this. \r\nhttps://github.com/mtrudel/bandit/blob/9b71290c3c225e88d536c4338a04578ed30d10ab/lib/bandit/http2/stream_task.ex#L72\r\n\r\nCowboy seems to permit the connection, though I understand it opts to fail silently in most error cases.\r\n\r\nIf anyone has any advice about where else to look, I'll do my best to provide more information.",
+  "issue_title": "Bandit.HTTP2.Stream.StreamError when trying to use Envoy HTTP/2 listeners",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 196,
+      "name": "derives scheme from underlying transport"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 211,
+      "name": "derives host from the URI, even if it differs from host header"
+    },
+    {
+      "file": "test/bandit/http2/protocol_test.exs",
+      "line": 1646,
+      "name": "derives scheme from :scheme pseudo header"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise scheme/host derivation on the HTTP/1 and HTTP/2 request paths the fix touches, guarding normal scheme handling.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 159,
+  "source_pr": 160,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
