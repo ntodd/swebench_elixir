@@ -54,6 +54,12 @@ defmodule Mix.Tasks.Swebench.DeriveTests do
     if test_files == [], do: Mix.raise("test.patch touches no test/ files")
 
     workdir = copy_to_tmp!(base, id)
+    # The committed pin (instance.json) is authoritative, not repo/.tool-versions.
+    SwebenchElixir.Toolchain.write_tool_versions!(
+      workdir,
+      instance.elixir_version,
+      instance.otp_version
+    )
 
     try do
       apply_patch!(workdir, instance.test_patch, "test")

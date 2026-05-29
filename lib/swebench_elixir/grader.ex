@@ -70,6 +70,15 @@ defmodule SwebenchElixir.Grader do
     workdir = Path.join(System.tmp_dir!(), "swebench-#{instance.instance_id}-#{rand_id()}")
     File.mkdir_p!(workdir)
     copy_tree!(base, workdir)
+    # Re-assert the committed pin (instance.json) over whatever .tool-versions
+    # happens to sit in repo/ -- a git checkout there can revert it to the
+    # source repo's own (often much older) committed file.
+    SwebenchElixir.Toolchain.write_tool_versions!(
+      workdir,
+      instance.elixir_version,
+      instance.otp_version
+    )
+
     workdir
   end
 
