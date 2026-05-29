@@ -1,0 +1,52 @@
+{
+  "base_commit": "faadc44dafe73fc7aa440a29fd15553512e2cb83",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/credo/check/refactor/abc_size_test.exs",
+      "line": 238,
+      "name": "module attributs should always be counted as 1"
+    },
+    {
+      "file": "test/credo/check/refactor/abc_size_test.exs",
+      "line": 221,
+      "name": "it should return the same ABC size with and without unquote call"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "credo-007",
+  "issue_body": "### Environment\r\n\r\n* Credo version (`mix credo -v`):\r\n```\r\n$ mix credo -v\r\n1.7.10-ref.(HEAD od\u0142\u0105czone na origin/master).2e15cdd2\r\n```\r\n* Erlang/Elixir version (`elixir -v`):\r\n```\r\n$ elixir -v\r\nErlang/OTP 27 [erts-15.2] [source] [64-bit] [smp:32:32] [ds:32:32:10] [async-threads:1] [jit:ns]\r\n\r\nElixir 1.18.0-rc.0 (f00f759) (compiled with Erlang/OTP 27)\r\n```\r\n* Operating system:\r\n> Gentoo Linux using `desktop/plasma` profile for version `23.0` and with kernel version `6.6.58`.\r\n\r\n### What were you trying to do?\r\n\r\nI have found that size of `@impl SomeModule` is different inside `quote do \u2026 end` block. In result in 2 of my macros by simply commenting out all `@impl` lines changes the `credo` result from fail to pass. It's giving +2 size for each such line which is really a lot having in mind the default limit is 30. Think that just 2 **same** lines makes more than 10% check size.\r\n\r\n### Expected outcome\r\n\r\nIn \"normal\" case it have `0.0` result, so if we use it as a starting point it should be as same within `quote` block or at least it should be more realistic (not more than 1 per line I guess) + don't increment with 2 or more same lines. Of course nowhere in code I have so many `@impl`, but I have noticed that those are increasing size way too much.\r\n\r\n### Actual outcome\r\n\r\n```elixir\r\nsource1 = \"\"\"\r\n@impl SomeModule\r\n\"\"\"\r\n\r\n{:ok, ast1} = Credo.Code.ast(source1)\r\nCredo.Check.Refactor.ABCSize.abc_size_for(ast1, [])\r\n0\r\n\r\nsource2 = \"\"\"\r\ndef sample do\r\n  quote do\r\n    @impl SomeModule\r\n  end\r\nend\r\n\"\"\"\r\n\r\n{:ok, ast2} = Credo.Code.ast(source2)\r\nCredo.Check.Refactor.ABCSize.abc_size_for(ast2, [])\r\n3.0\r\n\r\nsource3 = \"\"\"\r\ndef sample do\r\n  quote do\r\n    @impl SomeModule\r\n    @impl SomeModule\r\n  end\r\nend\r\n\"\"\"\r\n\r\n{:ok, ast3} = Credo.Code.ast(source3)\r\nCredo.Check.Refactor.ABCSize.abc_size_for(ast3, [])\r\n5.0\r\n\r\nmany_impls = \"@impl SomeModule\" |> List.duplicate(30) |> Enum.join(\"\\n    \")\r\n\r\nsource4 = \"\"\"\r\ndef sample do\r\n  quote do\r\n    #{many_impls}\r\n  end\r\nend\r\n\"\"\"\r\n\r\n{:ok, ast4} = Credo.Code.ast(source4)\r\nCredo.Check.Refactor.ABCSize.abc_size_for(ast4, [])\r\n61.0\r\n```\r\n\r\n**Edit**: People with same problem can temporary workaround it by setting `[excluded_functions: [\"@\"]]` as check options.",
+  "issue_title": "+2 ABCSize for each `@impl SomeModule` inside quote block",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/credo/check/refactor/abc_size_test.exs",
+      "line": 10,
+      "name": "it should NOT report expected code"
+    },
+    {
+      "file": "test/credo/check/refactor/abc_size_test.exs",
+      "line": 138,
+      "name": "it should report a violation"
+    },
+    {
+      "file": "test/credo/check/refactor/abc_size_test.exs",
+      "line": 258,
+      "name": "it should return the correct ABC size for regular function calls"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise ABCSize counting around the @impl-in-quote fix.",
+  "repo": "rrrene/credo",
+  "source_issue": 1172,
+  "source_pr": 1206,
+  "tags": [
+    "credo",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
