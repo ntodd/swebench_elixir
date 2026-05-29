@@ -1,0 +1,47 @@
+{
+  "base_commit": "e3f29e8465602d73c5df6a843cabb21ba8fc7ba4",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http1/protocol_test.exs",
+      "line": 1567,
+      "name": "response body streams a content-length delimited response if content-length is set before chunking"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-011",
+  "issue_body": "Per [`Plug.Conn.send_chunked/2`](https://hexdocs.pm/plug/Plug.Conn.html#send_chunked/2) documentation:\n\n> When using HTTP/1.1, the Cowboy adapter will stream the response instead of emitting chunks if the content-length header has been set before calling [send_chunked/2](https://hexdocs.pm/plug/Plug.Conn.html#send_chunked/2).\n\nThis is documented as a Cowboy adapter feature, not a Plug feature per se, however I am wondering if this should be supported in Bandit too.\n\nI'm experimenting with reverse proxy using Bandit + Mint:\n\n```elixir\nMix.install([\n  :bandit,\n  :plug_cowboy,\n  :req\n])\n\ndefmodule Main do\n  def main do\n    {:ok, _} =\n      Bandit.start_link(\n        plug: fn conn, _ ->\n          {:ok, body, conn} = Plug.Conn.read_body(conn)\n          Plug.Conn.send_resp(conn, 200, body)\n        end,\n        startup_log: false,\n        port: 8000\n      )\n\n    {:ok, _} =\n      Bandit.start_link(\n        plug: {Proxy, upstream_url: \"http://localhost:8000\"},\n        startup_log: false,\n        port: 8001\n      )\n\n    # {:ok, _} = Plug.Cowboy.http(Proxy, [upstream_url: \"http://localhost:8000\"], port: 8001)\n\n    resp = Req.post!(\"http://localhost:8001\", body: \"Hello, World!\")\n    dbg(resp.body)\n  end\nend\n\ndefmodule Proxy do\n  def init(upstream_url: url) do\n    URI.new!(url)\n  end\n\n  def call(conn, url) do\n    scheme = Map.fetch!(%{\"http\" => :http, \"https\" => :https}, url.scheme)\n    {:ok, mint} = Mint.HTTP.connect(scheme, url.host, url.port, mode: :passive)\n    {:ok, mint, ref} = Mint.HTTP.request(mint, conn.method, conn.request_path, [], :stream)\n    process_req(conn, mint, ref)\n  end\n\n  @plug_read_body_options []\n  @mint_recv_byte_count 0\n  @mint_recv_timeout :infinity\n\n  defp process_req(conn, mint, ref) do\n    case Plug.Conn.read_body(conn, @plug_read_body_options) do\n      {:ok, chunk, conn} ->\n        {:ok, mint} = Mint.HTTP.stream_request_body(mint, ref, chunk)\n        {:ok, mint} = Mint.HTTP.stream_request_body(mint, ref, :eof)\n        process_resp(conn, mint, ref)\n\n      {:more, chunk, conn} ->\n        {:ok, mint} = Mint.HTTP.stream_request_body(mint, ref, chunk)\n        process_req(conn, mint, ref)\n    end\n  end\n\n  defp process_resp(conn, mint, ref) do\n    process_resp(conn, mint, ref, [], %{status: nil})\n  end\n\n  defp process_resp(conn, mint, ref, [], state) do\n    case Mint.HTTP.recv(mint, @mint_recv_byte_count, @mint_recv_timeout) do\n      {:ok, mint, responses} ->\n        process_resp(conn, mint, ref, responses, state)\n    end\n  end\n\n  defp process_resp(conn, mint, ref, [{:status, ref, status} | rest], state) do\n    process_resp(conn, mint, ref, rest, %{state | status: status})\n  end\n\n  defp process_resp(conn, mint, ref, [{:headers, ref, headers} | rest], state) do\n    conn =\n      Enum.reduce(headers, conn, fn {name, value}, conn ->\n        Plug.Conn.put_resp_header(conn, name, value)\n      end)\n\n    conn = Plug.Conn.send_chunked(conn, state.status)\n    process_resp(conn, mint, ref, rest, state)\n  end\n\n  defp process_resp(conn, mint, ref, [{:data, ref, chunk} | rest], state) do\n    {:ok, conn} = Plug.Conn.chunk(conn, chunk)\n    process_resp(conn, mint, ref, rest, state)\n  end\n\n  defp process_resp(conn, mint, ref, [{:done, ref} | _], _state) do\n    {:ok, _mint} = Mint.HTTP.close(mint)\n    conn\n  end\nend\n\nMain.main()\n```\n\nMint fails with:\n\n> ```\n> the response contained both a Transfer-Encoding header as well as a Content-Length header\n> ```\n\nStarting the proxy using Cowboy works.\n\nForgive the proxy implementation, it's very early and there's no consideration for error handling or performance.\n\nMy understanding is Plug.Conn.chunk/2 is the only way to stream something back using Plug API so perhaps the Cowboy adapter behavior, not actually chunking when content-length is set, should become the standard.",
+  "issue_title": "transfer-encoding: chunked and content-length",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http1/protocol_test.exs",
+      "line": 1550,
+      "name": "writes out a chunked response"
+    },
+    {
+      "file": "test/bandit/http1/protocol_test.exs",
+      "line": 1606,
+      "name": "does not write out transfer-encoding headers or body for a chunked response"
+    },
+    {
+      "file": "test/bandit/http1/protocol_test.exs",
+      "line": 1617,
+      "name": "writes out a chunked iolist response"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise chunked response writing adjacent to the content-length-delimited streaming the fix adds.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 508,
+  "source_pr": 510,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
