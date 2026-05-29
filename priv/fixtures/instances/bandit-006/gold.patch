@@ -1,0 +1,14 @@
+diff --git a/lib/bandit/http1/adapter.ex b/lib/bandit/http1/adapter.ex
+index f015e535..f9e55184 100644
+--- a/lib/bandit/http1/adapter.ex
++++ b/lib/bandit/http1/adapter.ex
+@@ -465,8 +465,7 @@ defmodule Bandit.HTTP1.Adapter do
+   @impl Plug.Conn.Adapter
+   def chunk(%__MODULE__{socket: socket}, chunk) do
+     byte_size = chunk |> IO.iodata_length() |> Integer.to_string(16)
+-    _ = ThousandIsland.Socket.send(socket, [byte_size, "\r\n", chunk, "\r\n"])
+-    :ok
++    ThousandIsland.Socket.send(socket, [byte_size, "\r\n", chunk, "\r\n"])
+   end
+ 
+   @impl Plug.Conn.Adapter

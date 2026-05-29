@@ -1,0 +1,42 @@
+{
+  "base_commit": "7aa6e8a5539954e6fe51f4932787a4d6fc6a8788",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 1129,
+      "name": "response body returns socket errors on chunk calls"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-006",
+  "issue_body": "https://github.com/mtrudel/bandit/blob/b27d4416fe2aed37b4baff2cd95fe680f56a8427/lib/bandit/http1/adapter.ex#L468C34-L469\r\n\r\nIt looks like, at least for the http1 adapter (and maybe for the http2 adapter also), `chunk/2` calls ignore errors from the socket layer. I found this testing some streaming code which I was testing with `curl`. The streaming itself all worked fine, but if terminated `curl` there was no way for my plug to discover this since `chunk/2` _always_ returns `:ok`. Since, in this case, the intention is to keep streaming until the client terminates, this leaves upstream processes running for some period of time (possibly indefinitely)",
+  "issue_title": "chunk calls ignore send errors",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 1112,
+      "name": "writes out a chunked response"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 1076,
+      "name": "writes out a response with zero content-length for 200 responses"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise response-body chunk/content-length writing that the chunk-send-error fix touches, guarding normal chunked writes.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 214,
+  "source_pr": 216,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
