@@ -1,0 +1,47 @@
+{
+  "base_commit": "8a032182e9166c4adf5e75b5bef7db303c3007cb",
+  "difficulty": "easy",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/credo/check/refactor/apply_test.exs",
+      "line": 36,
+      "name": "it should NOT report violation for apply/2 when prepend args"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "credo-006",
+  "issue_body": "### Environment\r\n\r\n* Credo version (`mix credo -v`): 1.7.7\r\n* Erlang/Elixir version (`elixir -v`): 1.16.3\r\n* Operating system: Linux\r\n\r\nWith the following snippet of code I get a `Credo.Check.Refactor.Apply` warning in functuion `foo2` (wrong) while no warning for function `foo1` (correct).\r\n\r\n```elixir\r\ndefmodule A do\r\n  def foo1(args) do\r\n    apply(Bar, :baz, [1 | args])\r\n  end\r\n\r\n  def foo2(args) do\r\n    apply(Bar, :baz, [1, 2 | args])\r\n  end\r\nend\r\n```\r\n\r\n\r\n",
+  "issue_title": "False positive in `Credo.Check.Refactor.Apply`",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/credo/check/refactor/apply_test.exs",
+      "line": 10,
+      "name": "it should NOT report violation for apply/2"
+    },
+    {
+      "file": "test/credo/check/refactor/apply_test.exs",
+      "line": 60,
+      "name": "it should NOT report violation for apply/3"
+    },
+    {
+      "file": "test/credo/check/refactor/apply_test.exs",
+      "line": 206,
+      "name": "it should report violation for apply/2"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise Refactor.Apply report/no-report behavior around the prepend-args false-positive fix.",
+  "repo": "rrrene/credo",
+  "source_issue": 1151,
+  "source_pr": 1152,
+  "tags": [
+    "credo",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
