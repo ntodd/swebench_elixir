@@ -1,0 +1,19 @@
+diff --git a/lib/bandit/http1/handler.ex b/lib/bandit/http1/handler.ex
+index ddc7f6e8..99dbc56e 100644
+--- a/lib/bandit/http1/handler.ex
++++ b/lib/bandit/http1/handler.ex
+@@ -33,8 +33,12 @@ defmodule Bandit.HTTP1.Handler do
+   end
+ 
+   defp clear_process_dict do
+-    Enum.each(Process.get_keys(), fn key ->
+-      if !match?("$" <> _, to_string(key)), do: Process.delete(key)
++    Enum.each(Process.get_keys(), fn
++      key when is_atom(key) ->
++        if !match?("$" <> _, to_string(key)), do: Process.delete(key)
++
++      key ->
++        Process.delete(key)
+     end)
+   end
+ 

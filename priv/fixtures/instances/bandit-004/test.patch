@@ -1,0 +1,12 @@
+diff --git a/test/bandit/http1/request_test.exs b/test/bandit/http1/request_test.exs
+index 4449ca3e..28c6a8df 100644
+--- a/test/bandit/http1/request_test.exs
++++ b/test/bandit/http1/request_test.exs
+@@ -250,6 +250,7 @@ defmodule HTTP1RequestTest do
+         Process.get() |> Keyword.drop(~w[$ancestors $initial_call]a)
+ 
+       Process.put(:garbage, :garbage)
++      Process.put({:garbage, :test}, :garbage)
+       send_resp(conn, 200, inspect(existing_pdict))
+     end
+ 

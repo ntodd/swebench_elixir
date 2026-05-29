@@ -1,0 +1,47 @@
+{
+  "base_commit": "53fdf06b832b0c615d2de00c7d35b8ca34b2aa82",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 235,
+      "name": "keepalive requests process dictionary is reset on every request"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-004",
+  "issue_body": "ref: https://github.com/phoenixframework/phoenix/issues/5807",
+  "issue_title": "Clearing process dictionary breaks on some keys",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 219,
+      "name": "logger metadata is reset on every request"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 257,
+      "name": "gc_every_n_keepalive_requests is respected"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 185,
+      "name": "unread content length bodies are read before starting a new request"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise per-request keepalive reset behavior adjacent to the process-dictionary reset the fix touches.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 350,
+  "source_pr": 351,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
