@@ -1,0 +1,14 @@
+diff --git a/lib/bandit/websocket/handshake.ex b/lib/bandit/websocket/handshake.ex
+index ac6794a5..a736162a 100644
+--- a/lib/bandit/websocket/handshake.ex
++++ b/lib/bandit/websocket/handshake.ex
+@@ -75,7 +75,8 @@ defmodule Bandit.WebSocket.Handshake do
+         {:connection, "Upgrade"},
+         {:"sec-websocket-accept", server_key}
+       ] ++
+-        websocket_extension_header(extensions)
++        websocket_extension_header(extensions) ++
++        conn.resp_headers
+ 
+     inform(conn, 101, headers)
+   end

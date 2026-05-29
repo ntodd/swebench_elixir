@@ -1,0 +1,57 @@
+{
+  "base_commit": "1ddeb343120ebe3234f2204ca4d2b2889062ddff",
+  "difficulty": "hard",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/websocket/upgrade_test.exs",
+      "line": 59,
+      "name": "upgrade support upgrade responses include headers set from the plug"
+    },
+    {
+      "file": "test/bandit/websocket/protocol_test.exs",
+      "line": 172,
+      "name": "compressed frames does not negotiate compression if not globally configured to"
+    },
+    {
+      "file": "test/bandit/websocket/protocol_test.exs",
+      "line": 156,
+      "name": "compressed frames negotiates compression if globally configured to"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-008",
+  "issue_body": "We've upgraded from 1.5.7 to 1.6.2 and noticed that our websocket connections don't work in Chrome.\r\n\r\nAfter some investigation I tracked the problem down to this [commit](https://github.com/mtrudel/bandit/commit/4781d3193b3304cf6a30b495cd512dcb580026c6). Specifically, Bandit does not return `Sec-Websocket-Protocol` header [set by Phoenix](https://github.com/phoenixframework/phoenix/blob/98ab9a77c7a14bb9a2978c094e458d8c72ff53e0/lib/phoenix/socket/transport.ex#L402).\r\n\r\n<details>\r\n\r\n<summary>\r\nOne file reproduction\r\n</summary>\r\n\r\n```elixir\r\nApplication.put_env(:phoenix, :json_library, Jason)\r\n\r\nApplication.put_env(:sample, SamplePhoenix.Endpoint,\r\n  http: [ip: {127, 0, 0, 1}, port: 5001],\r\n  adapter: Bandit.PhoenixAdapter,\r\n  server: true,\r\n  secret_key_base: String.duplicate(\"a\", 64)\r\n)\r\n\r\nMix.install([\r\n  {:bandit, \"1.6.1\"},\r\n  {:plug_cowboy, \"~> 2.5\"},\r\n  {:jason, \"~> 1.0\"},\r\n  {:phoenix, \"~> 1.7.0\"},\r\n  {:mint_web_socket, \"~> 1.0\"}\r\n])\r\n\r\ndefmodule SamplePhoenix.UserSocket do\r\n  use Phoenix.Socket\r\n\r\n  def connect(params, socket, _connect_info) do\r\n    {:ok, socket}\r\n  end\r\n\r\n  def id(socket), do: nil\r\nend\r\n\r\ndefmodule SamplePhoenix.Endpoint do\r\n  use Phoenix.Endpoint, otp_app: :sample\r\n\r\n  socket \"/ws\", SamplePhoenix.UserSocket,\r\n    websocket: [\r\n      subprotocols: [\"sip\", \"mqtt\"]\r\n    ]\r\nend\r\n\r\n{:ok, _} = Supervisor.start_link([SamplePhoenix.Endpoint], strategy: :one_for_one)\r\n\r\n{:ok, conn} = Mint.HTTP.connect(:http, \"localhost\", 5001)\r\n{:ok, conn, ref} = Mint.WebSocket.upgrade(:ws, conn, \"/ws/websocket\", [{\"Sec-WebSocket-Protocol\", \"mqtt\"}])\r\n\r\nmessage =\r\n  receive do\r\n    message -> message\r\n  end\r\n\r\n  {:ok, conn, [{:status, ^ref, status}, {:headers, ^ref, headers}, {:done, ^ref}]} =\r\n    Mint.WebSocket.stream(conn, message)\r\n\r\nIO.inspect(headers, label: \"UPGRADE HEADERS\")\r\n\r\n```\r\n\r\n</details>\r\n\r\nWith cowboy or Bandit 1.6.0 the header is present, while with Bandit 1.6.1 it is not.",
+  "issue_title": "Bandit does not send `Sec-Websocket-Protocol` header in Upgrade response",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/websocket/upgrade_test.exs",
+      "line": 44,
+      "name": "upgrades to a {websock, websock_opts, conn_opts} tuple, respecting options"
+    },
+    {
+      "file": "test/bandit/websocket/upgrade_test.exs",
+      "line": 73,
+      "name": "emits HTTP telemetry on upgrade"
+    },
+    {
+      "file": "test/bandit/websocket/protocol_test.exs",
+      "line": 193,
+      "name": "correctly decompresses binary frames and sends compressed frames back"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise websocket upgrade options and compression negotiation around the Sec-Websocket-Protocol handshake fix.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 457,
+  "source_pr": 458,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
