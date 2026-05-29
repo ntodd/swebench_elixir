@@ -2,20 +2,25 @@
 
 A SWE-bench–style benchmark for evaluating LLM code-generation against
 real Elixir / OTP bugs. Each instance is a hand-curated bug fix from a
-public Elixir library (today: 12 instances from `elixir-plug/plug`) paired
-with the test patch the upstream PR added. A model is given the issue
-text and the repo at the buggy base SHA; the grader applies the model's
-patch plus the hidden test patch and runs `mix compile` + `mix test
-file:line` for the FAIL_TO_PASS and PASS_TO_PASS sets. An instance is
-**resolved** iff all hidden tests pass and pre-existing tests don't
-regress.
+public Elixir library (today: 24 instances — 11 from `elixir-plug/plug`,
+13 from `mtrudel/bandit`) paired with the test patch the upstream PR
+added. A model is given the issue text and the repo at the buggy base
+SHA; the grader applies the model's patch plus the hidden test patch and
+runs `mix compile` + `mix test file:line` for the FAIL_TO_PASS and
+PASS_TO_PASS sets. An instance is **resolved** iff all hidden tests pass
+and pre-existing tests don't regress.
 
-The benchmark itself is Elixir 1.19 / OTP 28. Agent harnesses are
-external (Pi is a TypeScript CLI invoked via `npx`); each is a thin
-adapter implementing the `SwebenchElixir.Harness` behaviour.
+Each fixture is graded under the Elixir / OTP versions its source repo
+pins in `priv/source_repos.json` (Plug on 1.19 / OTP 28, Bandit on 1.18.1
+/ OTP 27.2). Pinning is per fixture via a `.tool-versions` written into
+the prepared repo and resolved through [mise](https://mise.jdx.dev); on a
+host without mise the default `mix` on `PATH` is used. See
+`SwebenchElixir.Toolchain`. Agent harnesses are external (Pi is a
+TypeScript CLI invoked via `npx`); each is a thin adapter implementing the
+`SwebenchElixir.Harness` behaviour.
 
-Status: usable end-to-end on host-side fixtures. Single harness (Pi),
-single repo (Plug), 12 instances. Not yet sandboxed (no Docker), not yet
+Status: usable end-to-end on host-side fixtures. Single harness (Pi), two
+repos (Plug, Bandit), 24 instances. Not yet sandboxed (no Docker), not yet
 a leaderboard.
 
 ## Quick start
@@ -23,10 +28,16 @@ a leaderboard.
 ```bash
 git clone <this-repo> && cd elixir_llm_bench
 mix deps.get
-mix test                          # 96 default tests
-mix swebench.prepare_fixture --all  # clones Plug into each fixture, ~1m one time
-mix test --only real_repo         # 25 :real_repo controls; ~1m
+mix test                          # 146 default tests
+mix swebench.prepare_fixture --all  # clones each source repo into its fixtures
+mix test --only real_repo         # one gold/empty control pair per fixture
 ```
+
+Fixtures whose source repo pins a non-host toolchain (e.g. Bandit on
+1.18.1 / OTP 27.2) need [mise](https://mise.jdx.dev) with that
+Elixir/Erlang installed; `prepare_fixture` writes a `.tool-versions` and
+runs `mix` through the mise shim. Without mise, those fixtures fall back to
+the host `mix` and may fail to compile.
 
 Run a single instance under a real Pi+Claude session:
 
@@ -163,7 +174,12 @@ etc.) are the harvestable set — they're the ones the grader can validate today
   the rest were either too old to compile on the pinned toolchain, no longer
   reproduce on Elixir 1.19, leaked the fix in the issue text, or were pure
   feature/refactor PRs. Don't re-harvest it.
-- **`mtrudel/bandit`**, **`elixir-mint/mint`**, **`rrrene/credo`**,
+- **`mtrudel/bandit`** — mined, 13 instances (bandit-001..013). ~22
+  linked-issue candidates existed; the rest were features/refactors or
+  integration tests that don't produce a clean fail→pass on the host (e.g.
+  hardcoded-port server tests, log-observability assertions). Re-harvesting
+  may surface a few more as new PRs land.
+- **`elixir-mint/mint`**, **`rrrene/credo`**,
   **`phoenixframework/phoenix`**, **`phoenixframework/phoenix_live_view`**,
   **`dashbitco/broadway`** — service-free and not yet mined; next targets.
 - **`elixir-ecto/ecto`**, **`oban-bg/oban`**, **`ash-project/ash`** — require a
