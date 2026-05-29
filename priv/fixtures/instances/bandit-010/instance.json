@@ -1,0 +1,57 @@
+{
+  "base_commit": "3e12dd49b5baa3d8c02cead70a39d4a89749bcf6",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http2/plug_test.exs",
+      "line": 1030,
+      "name": "telemetry it should not send `exception` events for throwing requests"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 1796,
+      "name": "abnormal handler processes returns a 500 if the plug throws"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 2221,
+      "name": "telemetry it should not send `exception` events for throwing requests"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-010",
+  "issue_body": "The value thrown by a plug, because is not handled by bandit, ends up being treated as the 2nd element value in an `{:ok, value}` result of `ThousandIsland.Handler.handle_connection`.\r\n\r\nSo, when I test in a plug `throw \"something\"`, I end up getting a `ThousandIsland.Handler` abnormal termination of reason `{:bad_return_value, \"something\"}`.\r\n\r\nDigging into the call stack I realized this means that erlang's `gen_server` catches the thrown value and tries to interpret it as the value to be return by the `gen_server` callback, in this case `ThousandInsland.Handler.handle_continue`.\r\n\r\n- gen_server [loop](https://github.com/erlang/otp/blob/44ffe8811dfcf3d2fe04d530c6e8fac5ca384e02/lib/stdlib/src/gen_server.erl#L2244-L2248)\r\n  - [try_handle_continue](https://github.com/erlang/otp/blob/44ffe8811dfcf3d2fe04d530c6e8fac5ca384e02/lib/stdlib/src/gen_server.erl#L2333-L2341)\r\n  - [handle_common_reply](https://github.com/erlang/otp/blob/44ffe8811dfcf3d2fe04d530c6e8fac5ca384e02/lib/stdlib/src/gen_server.erl#L2479-L2480)\r\n\r\nThis means that I was getting `:bad_return_value` just because `\"something\"` is an invalid value for `gen_server` callback returns. But if I `throw {:noreply, {}}` in the plug, the `gen_server` doesn't terminate, and it's state is updated to `{}` or whatever other value is returned, right?\r\n\r\n---\r\n\r\nFor what is worth, this is the output I get when placing a few inspect statement along `bandit` and `thousand_island` while testing and debugging.\r\n\r\n```\r\n\"======== ThousandIsland.Handler.init\"\r\n\"======== ThousandIsland.Handler.handle_info\"\r\n\"======== ThousandIsland.Handler.handle_continue\"\r\n\"======== Bandit.DelegatingHandler.handle_connection\"\r\n\"======== Bandit.DelegatingHandler.handle_bandit_continuation\"\r\n\"======== Bandit.DelegatingHandler.handle_connection\"\r\n\"======== Bandit.DelegatingHandler.handle_bandit_continuation\"\r\n\"======== Bandit.DelegatingHandler.handle_data\"\r\n\"======== Bandit.HTTP1.Handler.handle_data - calling Pipeline.run\"\r\n\"======== ThousandIsland.Handler.terminate - reason: {:bad_return_value, \\\"something\\\"}\"\r\n```",
+  "issue_title": "Mishandled plug `throw` value",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 1781,
+      "name": "returns a 500 if the plug raises an exception"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 1910,
+      "name": "it should send `start` events for normally completing requests"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 1929,
+      "name": "it should send `stop` events for normally completing requests"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise plug error/telemetry handling adjacent to the plug-throw handling the fix adds, guarding raise and normal-completion paths.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 410,
+  "source_pr": 411,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
