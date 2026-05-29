@@ -2,8 +2,8 @@
 
 A SWE-bench–style benchmark for evaluating LLM code-generation against
 real Elixir / OTP bugs. Each instance is a hand-curated bug fix from a
-public Elixir library (today: 24 instances — 11 from `elixir-plug/plug`,
-13 from `mtrudel/bandit`) paired with the test patch the upstream PR
+public Elixir library (today: 33 instances — 11 from `elixir-plug/plug`,
+13 from `mtrudel/bandit`, 9 from `rrrene/credo`) paired with the test patch the upstream PR
 added. A model is given the issue text and the repo at the buggy base
 SHA; the grader applies the model's patch plus the hidden test patch and
 runs `mix compile` + `mix test file:line` for the FAIL_TO_PASS and
@@ -19,9 +19,9 @@ host without mise the default `mix` on `PATH` is used. See
 TypeScript CLI invoked via `npx`); each is a thin adapter implementing the
 `SwebenchElixir.Harness` behaviour.
 
-Status: usable end-to-end on host-side fixtures. Single harness (Pi), two
-repos (Plug, Bandit), 24 instances. Not yet sandboxed (no Docker), not yet
-a leaderboard.
+Status: usable end-to-end on host-side fixtures. Single harness (Pi), three
+repos (Plug, Bandit, Credo), 33 instances. Not yet sandboxed (no Docker), not
+yet a leaderboard.
 
 ## Quick start
 
@@ -166,8 +166,10 @@ agent-driven assembly step, and the validation gate — described in full in
 
 ### Target repos
 
-Service-free libraries on the Elixir 1.19 / OTP 28 toolchain (no Postgres,
-etc.) are the harvestable set — they're the ones the grader can validate today:
+Service-free libraries (no Postgres, etc.) are the harvestable set. Each is
+graded under the Elixir/OTP it pins in `priv/source_repos.json` (installed via
+mise); a repo whose base commits span many years of old toolchains is only
+partly harvestable, since old transitive deps won't build on the pinned OTP:
 
 - **`elixir-plug/plug`** — **exhausted.** All ~664 PRs have been harvested; the
   repo yields no further gradeable instances. Of its 12 linked-issue candidates,
@@ -179,9 +181,18 @@ etc.) are the harvestable set — they're the ones the grader can validate today
   integration tests that don't produce a clean fail→pass on the host (e.g.
   hardcoded-port server tests, log-observability assertions). Re-harvesting
   may surface a few more as new PRs land.
-- **`elixir-mint/mint`**, **`rrrene/credo`**,
-  **`phoenixframework/phoenix`**, **`phoenixframework/phoenix_live_view`**,
-  **`dashbitco/broadway`** — service-free and not yet mined; next targets.
+- **`rrrene/credo`** — partly mined, 9 instances (credo-001..009). 47
+  linked-issue candidates (mostly false-positive/crash fixes — clean,
+  deterministic check tests), but only the recent ones grade: credo pins old
+  toolchains per base commit (its committed `.tool-versions` is as old as
+  `elixir 1.12.1-otp-24`), and old deps like `ssl_verify_fun` don't compile on
+  the pinned OTP 27.2, so older base commits derive 0. Harvesting the rest would
+  need a matrix of historical OTP versions (and some old C deps may not build on
+  modern macOS at all).
+- **`elixir-mint/mint`** (~22 candidates), **`phoenixframework/phoenix`**,
+  **`phoenixframework/phoenix_live_view`**, **`dashbitco/broadway`** (~5) —
+  service-free and not yet mined; next targets. Check for the same
+  old-toolchain fragmentation credo hit before investing.
 - **`elixir-ecto/ecto`**, **`oban-bg/oban`**, **`ash-project/ash`** — require a
   service (Postgres), so harvestable but **not yet validatable** (see below).
 
