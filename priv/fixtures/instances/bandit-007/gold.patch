@@ -1,0 +1,30 @@
+diff --git a/lib/bandit/http1/socket.ex b/lib/bandit/http1/socket.ex
+index 3a5996ad..e5b35631 100644
+--- a/lib/bandit/http1/socket.ex
++++ b/lib/bandit/http1/socket.ex
+@@ -143,7 +143,7 @@ defmodule Bandit.HTTP1.Socket do
+ 
+         {:ok, :http_eoh, rest} ->
+           socket = %{socket | read_state: :headers_read, buffer: rest}
+-          {headers, socket}
++          {Enum.reverse(headers), socket}
+ 
+         {:ok, {:http_error, reason}, _rest} ->
+           request_error!("Header read HTTP error: #{inspect(reason)}")
+diff --git a/lib/bandit/http2/stream.ex b/lib/bandit/http2/stream.ex
+index c20e59ca..0ff7c420 100644
+--- a/lib/bandit/http2/stream.ex
++++ b/lib/bandit/http2/stream.ex
+@@ -232,8 +232,10 @@ defmodule Bandit.HTTP2.Stream do
+       {crumbs, other_headers} =
+         headers |> Enum.split_with(fn {header, _} -> header == "cookie" end)
+ 
+-      combined_cookie = Enum.map_join(crumbs, "; ", fn {"cookie", crumb} -> crumb end)
+-      [{"cookie", combined_cookie} | other_headers]
++      case Enum.map_join(crumbs, "; ", fn {"cookie", crumb} -> crumb end) do
++        "" -> other_headers
++        combined_cookie -> [{"cookie", combined_cookie} | other_headers]
++      end
+     end
+ 
+     def read_data(%@for{} = stream, opts) do

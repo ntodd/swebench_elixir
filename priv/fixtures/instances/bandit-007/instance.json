@@ -1,0 +1,52 @@
+{
+  "base_commit": "8b612e1864d36bc5787c5fe087949b007a5b91ca",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http1/protocol_test.exs",
+      "line": 610,
+      "name": "request headers reads headers properly"
+    },
+    {
+      "file": "test/bandit/http2/protocol_test.exs",
+      "line": 1382,
+      "name": "HEADERS frames receives header fields in order"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-007",
+  "issue_body": "Headers of an incoming HTTP1 request are parsed using the `do_read_headers!/2` private function in the `Bandit.Http1.Socket` module. This is a recursive function that reads the headers one by one and prepends the newly read header to the list of previously parsed headers. Consequently the headers returned by this function are in reverse order, and this order is never corrected later. \n\nYou can test this easily by setting up a Phoenix app with Bandit and doing an `IO.inspect(conn.req_headers, label: \"REQ HEADERS\")` in a controller, and then sending yourself a request with `curl -v`. \n\nHeaders as sent by curl: \n![Image](https://github.com/user-attachments/assets/e23161c4-4958-4427-80a0-a58621e1e7a9)\n\nHeaders received in controller: \n![Image](https://github.com/user-attachments/assets/e87e2cb2-468c-4d58-a446-ba369c8914da)\n\nI guess that for 90% of the use cases the order of the headers list doesn ot matter at all. But there are important cases where it does matter. I found out about this issue because we are trying to implement IP whitelisting on a Phoenix application, where we have to take into account the X-Forwarded-For header. See https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For for details. The thing is, as mentioned on that page, that a request can have mulitple X-Forwarded-For headers and the order these is very important for correctly interpreting them. \n\nAn easy fix would be to have the `read_headers/1`  implementation in `Bandit.Http1.Socket` apply `Enum.reverse/1` to the header list that it gets from `do_read_headers!/2`. But note that this is not backwards compatible and could break things for projects that rely on the current reversed order of headers, for example for parsing the X-Forwarded-For headers. ",
+  "issue_title": "HTTP1 headers are read and returned in reverse order",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http1/protocol_test.exs",
+      "line": 643,
+      "name": "returns 431 for header lines that are too long"
+    },
+    {
+      "file": "test/bandit/http1/protocol_test.exs",
+      "line": 664,
+      "name": "returns 431 for too many header lines"
+    },
+    {
+      "file": "test/bandit/http2/protocol_test.exs",
+      "line": 1291,
+      "name": "accepts well-formed headers without padding or priority"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise header parsing/limits on HTTP/1 and HTTP/2 that the header-ordering fix touches, guarding normal header handling.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 482,
+  "source_pr": 483,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
