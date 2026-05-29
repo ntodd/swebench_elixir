@@ -1,0 +1,67 @@
+{
+  "base_commit": "5092d59af4075da13ba3afd8ac49654c89141b2c",
+  "difficulty": "hard",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http2/frame_serialization_test.exs",
+      "line": 138,
+      "name": "SETTINGS frames serializes non-ack frames when there are non-default settings"
+    },
+    {
+      "file": "test/bandit/http2/frame_serialization_test.exs",
+      "line": 130,
+      "name": "SETTINGS frames serializes non-ack frames when there are no non-default settings"
+    },
+    {
+      "file": "test/bandit/http2/frame_deserialization_test.exs",
+      "line": 231,
+      "name": "SETTINGS frames deserializes non-ack frames when there are no non-default settings"
+    },
+    {
+      "file": "test/bandit/http2/frame_deserialization_test.exs",
+      "line": 238,
+      "name": "SETTINGS frames deserializes non-ack frames when there are non-default settings"
+    },
+    {
+      "file": "test/bandit/http2/protocol_test.exs",
+      "line": 241,
+      "name": "settings exchange the server preserves existing settings which are NOT sent by the client"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-009",
+  "issue_body": "We are proxying connections. When we set the initial window size (2MB) we are running into the following problem. It appears Bandit is not honoring the window size. It sends ~65.54k (the default) of data truncating at the exact same point then the connection is closed after 15 seconds. \n\n```\n[F][ 0.001] send SETTINGS frame <length=18, flags=0x00, streamid=0>\n     (niv=3)\n     [SETTINGS_MAX_CONCURRENT_STREAMS(0x03):100]\n     [SETTINGS_HEADER_TABLE_SIZE(0x01):4096]\n     [SETTINGS_INITIAL_WINDOW_SIZE(0x04):2097152]\n```\n\n```\n1\t0.000000\t163.116.194.127\t10.122.140.186\tTCP\t68\t34264 \u2192 4010 [SYN] Seq=0 Win=65535 Len=0 MSS=1460 SACK_PERM=1 WS=64\n2\t0.000040\t10.122.140.186\t163.116.194.127\tTCP\t68\t4010 \u2192 34264 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0 MSS=8960 SACK_PERM=1 WS=128\n3\t0.000236\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1 Ack=1 Win=65536 Len=0\n4\t0.000329\t163.116.194.127\t10.122.140.186\tTLSv1.3\t573\tClient Hello\n5\t0.000341\t10.122.140.186\t163.116.194.127\tTCP\t56\t4010 \u2192 34264 [ACK] Seq=1 Ack=518 Win=66688 Len=0\n6\t0.004678\t10.122.140.186\t163.116.194.127\tTLSv1.3\t4888\tServer Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data\n7\t0.004850\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=518 Ack=4381 Win=74304 Len=0\n8\t0.004864\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=518 Ack=4833 Win=77248 Len=0\n9\t0.005283\t163.116.194.127\t10.122.140.186\tTLSv1.3\t136\tChange Cipher Spec, Application Data\n10\t0.005288\t10.122.140.186\t163.116.194.127\tTCP\t56\t4010 \u2192 34264 [ACK] Seq=4833 Ack=598 Win=66688 Len=0\n11\t0.005373\t163.116.194.127\t10.122.140.186\tTLSv1.3\t616\tApplication Data, Application Data, Application Data, Application Data, Application Data\n12\t0.005377\t10.122.140.186\t163.116.194.127\tTCP\t56\t4010 \u2192 34264 [ACK] Seq=4833 Ack=1158 Win=67840 Len=0\n13\t0.005816\t10.122.140.186\t163.116.194.127\tTLSv1.3\t87\tApplication Data\n14\t0.005938\t10.122.140.186\t163.116.194.127\tTLSv1.3\t87\tApplication Data\n15\t0.005941\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1158 Ack=4864 Win=77248 Len=0\n16\t0.005978\t163.116.194.127\t10.122.140.186\tTLSv1.3\t87\tApplication Data\n17\t0.005983\t10.122.140.186\t163.116.194.127\tTCP\t56\t4010 \u2192 34264 [ACK] Seq=4895 Ack=1189 Win=67840 Len=0\n18\t0.006003\t10.122.140.186\t163.116.194.127\tTLSv1.3\t87\tApplication Data\n19\t0.006025\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=4895 Win=77248 Len=0\n20\t0.006080\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=4926 Win=77248 Len=0\n21\t0.007929\t10.122.140.186\t163.116.194.127\tTLSv1.3\t195\tApplication Data\n22\t0.008079\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=5065 Win=80192 Len=0\n23\t0.008130\t10.122.140.186\t163.116.194.127\tTCP\t7356\t4010 \u2192 34264 [PSH, ACK] Seq=5065 Ack=1189 Win=67840 Len=7300 [TCP segment of a reassembled PDU]\n24\t0.008151\t10.122.140.186\t163.116.194.127\tTCP\t7356\t4010 \u2192 34264 [PSH, ACK] Seq=12365 Ack=1189 Win=67840 Len=7300 [TCP segment of a reassembled PDU]\n25\t0.008273\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=12365 Win=94784 Len=0\n26\t0.008281\t10.122.140.186\t163.116.194.127\tTLSv1.3\t10276\tApplication Data [TCP segment of a reassembled PDU]\n27\t0.008302\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=16745 Win=103552 Len=0\n28\t0.008307\t10.122.140.186\t163.116.194.127\tTLSv1.3\t13196\tApplication Data [TCP segment of a reassembled PDU]\n29\t0.008325\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=19665 Win=109376 Len=0\n30\t0.008331\t10.122.140.186\t163.116.194.127\tTCP\t5896\t4010 \u2192 34264 [PSH, ACK] Seq=43025 Ack=1189 Win=67840 Len=5840 [TCP segment of a reassembled PDU]\n31\t0.008424\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=29885 Win=129792 Len=0\n32\t0.008428\t10.122.140.186\t163.116.194.127\tTLSv1.3\t10276\tApplication Data [TCP segment of a reassembled PDU]\n33\t0.008446\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=40105 Win=150272 Len=0\n34\t0.008450\t10.122.140.186\t163.116.194.127\tTLSv1.3\t11717\tApplication Data, Application Data\n35\t0.008468\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=43025 Win=156096 Len=0\n36\t0.008479\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=48865 Win=167744 Len=0\n37\t0.008582\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=59085 Win=188224 Len=0\n38\t0.008606\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=69305 Win=208640 Len=0\n39\t0.008620\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=70746 Win=211584 Len=0\n40\t15.009022\t10.122.140.186\t163.116.194.127\tTLSv1.3\t210\tApplication Data\n41\t15.009087\t10.122.140.186\t163.116.194.127\tTLSv1.3\t814\tApplication Data\n42\t15.009209\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=70900 Win=214464 Len=0\n43\t15.009228\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1189 Ack=71658 Win=217408 Len=0\n44\t15.009327\t10.122.140.186\t163.116.194.127\tTLSv1.3\t91\tApplication Data\n45\t15.009389\t163.116.194.127\t10.122.140.186\tTLSv1.3\t91\tApplication Data\n46\t15.009409\t10.122.140.186\t163.116.194.127\tTCP\t56\t4010 \u2192 34264 [ACK] Seq=71693 Ack=1224 Win=67840 Len=0\n47\t15.009432\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [ACK] Seq=1224 Ack=71693 Win=217408 Len=0\n48\t15.009566\t163.116.194.127\t10.122.140.186\tTCP\t56\t34264 \u2192 4010 [RST, ACK] Seq=1224 Ack=71693 Win=217408 Len=0\n```",
+  "issue_title": "Bandit ceases response mid stream",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http2/frame_serialization_test.exs",
+      "line": 166,
+      "name": "serializes ack frames"
+    },
+    {
+      "file": "test/bandit/http2/frame_serialization_test.exs",
+      "line": 174,
+      "name": "serializes non-ack frames"
+    },
+    {
+      "file": "test/bandit/http2/protocol_test.exs",
+      "line": 217,
+      "name": "the server should send a SETTINGS frame at start of the connection"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise SETTINGS frame (de)serialization and the connection SETTINGS exchange around the preserve-existing-settings fix.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 492,
+  "source_pr": 494,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
