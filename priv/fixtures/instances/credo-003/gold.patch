@@ -1,0 +1,12 @@
+diff --git a/lib/credo/check/consistency/unused_variable_names/collector.ex b/lib/credo/check/consistency/unused_variable_names/collector.ex
+index f2298543a..03ff79f01 100644
+--- a/lib/credo/check/consistency/unused_variable_names/collector.ex
++++ b/lib/credo/check/consistency/unused_variable_names/collector.ex
+@@ -14,6 +14,7 @@ defmodule Credo.Check.Consistency.UnusedVariableNames.Collector do
+ 
+     source_file
+     |> Credo.Code.prewalk(&traverse(location_recorder, &1, &2), [])
++    |> Enum.uniq()
+     |> Enum.reverse()
+   end
+ 

@@ -1,0 +1,47 @@
+{
+  "base_commit": "044877b127e3ff3635fc6a2b95fc1af5ca0902fd",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/credo/check/consistency/unused_variable_names_test.exs",
+      "line": 393,
+      "name": "it should report a violation once"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "credo-003",
+  "issue_body": "### Precheck\r\n\r\nHere a repo that reproduces the issue:\r\nhttps://github.com/eksperimental-debug/credo-issues\r\n\r\n### Environment\r\n\r\n* Credo version (`mix credo -v`): 1.7.11\r\n* Erlang/Elixir version (`elixir -v`): Elixir 1.18.1 (compiled with Erlang/OTP 27)\r\n\r\n### What were you trying to do?\r\n\r\n`mix credo --script`\r\n\r\n\r\n### Expected outcome\r\n\r\nTo have only one suggestion\r\n\r\n0### Actual outcome\r\n\r\n```\r\n\u276f mix credo --strict\r\n\r\n  Consistency\r\n\u2503\r\n\u2503 [C] \u2197 Unused variables should be named consistently. It seems your strategy is to give them meaningful names (eg. `_foo`) but `_` does not follow that convention.\r\n\u2503       lib/foo_web/components/core_components.ex:4:31 #(FooWeb.CoreComponents.icon)\r\n\u2503 [C] \u2197 Unused variables should be named consistently. It seems your strategy is to give them meaningful names (eg. `_foo`) but `_` does not follow that convention.\r\n\u2503       lib/foo_web/components/core_components.ex:4:31 #(FooWeb.CoreComponents.icon)\r\n```\r\n\r\n\r\n\r\n",
+  "issue_title": "Duplicate suggestions ",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/credo/check/consistency/unused_variable_names_test.exs",
+      "line": 10,
+      "name": "it should NOT report correct behaviour"
+    },
+    {
+      "file": "test/credo/check/consistency/unused_variable_names_test.exs",
+      "line": 51,
+      "name": "it should NOT report correct behaviour (only one unused variable)"
+    },
+    {
+      "file": "test/credo/check/consistency/unused_variable_names_test.exs",
+      "line": 103,
+      "name": "it should report a violation for different naming schemes (expects anonymous)"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise UnusedVariableNames reporting around the duplicate-suggestion fix.",
+  "repo": "rrrene/credo",
+  "source_issue": 1175,
+  "source_pr": 1178,
+  "tags": [
+    "credo",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
