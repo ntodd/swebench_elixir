@@ -1,0 +1,47 @@
+{
+  "base_commit": "07d45af0374dae3b61317b224e0b2c6e891b960a",
+  "difficulty": "medium",
+  "elixir_version": "1.19.5",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/plug/adapters/test/conn_test.exs",
+      "line": 17,
+      "name": "custom params"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "plug-007",
+  "issue_body": "In our application we rely on fetching the `body_params` key in Conn, however after updating to 1.10.1 we started seeing failures, where our `body_params` is now an empty map.\r\n\r\nI have narrowed it down to a specific function call, namely `Plug.Parsers.make_empty_if_unfetched/1`, for some reason `body_params` is fetched in 1.10.0, but not in 1.10.1\r\n\r\nHere are some screenshots of the `conn`, which I got at `Plug.Parsers.call/2` at line 298, right before we make a call to `make_empty_if_unfetched/1`\r\n\r\n## In 1.10.0:\r\n\r\n![Screenshot 2020-05-19 at 12 08 32](https://user-images.githubusercontent.com/20277437/82314392-0b490600-99ca-11ea-93e8-eb97374aca44.png)\r\n\r\n## In 1.10.1:\r\n\r\n![Screenshot 2020-05-19 at 12 10 06](https://user-images.githubusercontent.com/20277437/82314413-11d77d80-99ca-11ea-9966-e12147a7c8f0.png)\r\n\r\nYou can see that in `1.10.1`, `body_params` is fetched, so we don't default it to empty map, but in `1.10.1` that's not the case.\r\n\r\nThis explains why `body_params` is an empty map for us right now, I'm still digging into it so I'll update this issue if I get more information, but at this point this seems like a regression so I thought I'd raise the issue now.\r\n\r\nDiff URL:\r\nhttps://diff.hex.pm/diff/plug/1.10.0..1.10.1",
+  "issue_title": "Breaking change from 1.10.0 to 1.10.1",
+  "otp_version": "28.3.2",
+  "pass_to_pass": [
+    {
+      "file": "test/plug/adapters/test/conn_test.exs",
+      "line": 65,
+      "name": "no body or params"
+    },
+    {
+      "file": "test/plug/adapters/test/conn_test.exs",
+      "line": 77,
+      "name": "custom params sets no content-type for GET/HEAD requests"
+    },
+    {
+      "file": "test/plug/adapters/test/conn_test.exs",
+      "line": 91,
+      "name": "custom params does not change content-type when set"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise Plug.Adapters.Test.Conn request building (param handling and content-type defaults) that the query_string population fix flows through, guarding against regressions in conn construction.",
+  "repo": "elixir-plug/plug",
+  "source_issue": 941,
+  "source_pr": 946,
+  "tags": [
+    "plug",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
