@@ -1,0 +1,47 @@
+{
+  "base_commit": "af19424883db77f259e72ea6d8da9384a6799b5b",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 867,
+      "name": "content-length request bodies handles the case where the declared content length is longer than what is sent"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-005",
+  "issue_body": "STR:\r\n1. Send a simple HTTP1.1 POST request to a Bandit-powered Phoenix application, but set `Content-Length` header bigger than the actual body length\r\n2. The request returns `413 Request Entity Too Large` after waiting for `read_timeout` (default 60_000) ms.\r\n\r\nI believe the reason for this is that Bandit just returns what [it read so far in case of socket timeout](https://github.com/mtrudel/bandit/blob/dc842949996a8069f068263abd6331834be15b3a/lib/bandit/http1/socket.ex#L316). I wonder if this is the correct behaviour here? I'm not an expert on interpreting HTTP standard, but reading through [RFC9112\u00a76.3.6](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3-2.6) it seems like it's calling for a more brutal handling?\r\n\r\n> If a valid [Content-Length](https://www.rfc-editor.org/rfc/rfc9112.html#body.content-length) header field is present without [Transfer-Encoding](https://www.rfc-editor.org/rfc/rfc9112.html#field.transfer-encoding), its decimal value defines the expected message body length in octets. If the sender closes the connection **or the recipient times out before the indicated number of octets are received**, the recipient MUST consider the message to be incomplete and close the connection.\r\n\r\n`Plug.Conn.Adapter.read_req_body/2` callback support error tuple as a response, so perhaps `Bandit.Adapter` should use it instead of returning a `:more` tuple?\r\n\r\nFor context, after switching to Bandit, we began to see mysterious `Plug.Parsers.RequestTooLargeError` errors from requests that are well below default `length` limit of `8_000_000` bytes. After some investigation, I stumbled upon this behaviour. I'm not sure if this is indeed what we see and if it is, why content length would be incorrect for some requests, but I'm worried that `RequestTooLargeError` may be obfuscating real error in some cases.",
+  "issue_title": "HTTP1 socket might be overly tolerant of socket timeout error",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 890,
+      "name": "handles the case where the declared content length is less than what is sent"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 826,
+      "name": "handles the case where we ask for more than is already in the buffer"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 928,
+      "name": "reads a chunked body properly"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise content-length request-body handling around the declared-length mismatch the fix touches.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 384,
+  "source_pr": 385,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}

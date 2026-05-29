@@ -1,0 +1,13 @@
+diff --git a/lib/bandit/http1/socket.ex b/lib/bandit/http1/socket.ex
+index 25c183c9..46d72fef 100644
+--- a/lib/bandit/http1/socket.ex
++++ b/lib/bandit/http1/socket.ex
+@@ -313,7 +313,7 @@ defmodule Bandit.HTTP1.Socket do
+           end
+ 
+         {:error, :timeout} ->
+-          already_read
++          request_error!("Body read timeout", :request_timeout)
+ 
+         {:error, reason} ->
+           request_error!(reason)
