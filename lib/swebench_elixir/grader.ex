@@ -223,7 +223,7 @@ defmodule SwebenchElixir.Grader do
     cache_root = Path.join(workdir, ".swebench-cache")
     File.mkdir_p!(cache_root)
 
-    [
+    SwebenchElixir.Toolchain.with_mise([
       {"PATH", System.get_env("PATH")},
       # HOME pointed at the workdir cache prevents leakage into ~/.mix etc.
       {"HOME", cache_root},
@@ -233,7 +233,7 @@ defmodule SwebenchElixir.Grader do
       {"MIX_ENV", "test"},
       # Don't inherit parent's quiet/CI flags.
       {"CI", nil}
-    ]
+    ])
   end
 
   defp put_check(grade, key, value) do

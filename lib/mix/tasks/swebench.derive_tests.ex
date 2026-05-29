@@ -112,14 +112,14 @@ defmodule Mix.Tasks.Swebench.DeriveTests do
     cache = Path.join(workdir, ".swebench-cache")
     File.mkdir_p!(cache)
 
-    [
+    SwebenchElixir.Toolchain.with_mise([
       {"PATH", System.get_env("PATH")},
       {"HOME", cache},
       {"MIX_HOME", Path.join(cache, "mix")},
       {"HEX_HOME", Path.join(cache, "hex")},
       {"MIX_ENV", "test"},
       {"CI", nil}
-    ]
+    ])
   end
 
   defp write_fail_to_pass!(json_path, ftp) do

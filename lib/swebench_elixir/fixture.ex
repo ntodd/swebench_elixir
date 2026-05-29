@@ -164,6 +164,7 @@ defmodule SwebenchElixir.Fixture do
     validate? = Keyword.get(opts, :validate, true)
     cloner = Keyword.get(opts, :cloner, &default_cloner/3)
     deps_fetcher = Keyword.get(opts, :deps_fetcher, &default_deps_fetcher/1)
+    warmer = Keyword.get(opts, :warmer, &default_warmer/1)
 
     cond do
       File.dir?(repo_dir) and not force? ->
@@ -172,7 +173,9 @@ defmodule SwebenchElixir.Fixture do
       true ->
         with :ok <- maybe_rm_repo(repo_dir, force?),
              :ok <- cloner.(repo_url(repo_slug), repo_dir, base_commit),
-             :ok <- deps_fetcher.(repo_dir) do
+             :ok <- write_toolchain(raw, repo_dir),
+             :ok <- deps_fetcher.(repo_dir),
+             :ok <- warmer.(repo_dir) do
           if validate?, do: validate(instance_id), else: {:ok, :prepared}
         end
     end
@@ -201,11 +204,33 @@ defmodule SwebenchElixir.Fixture do
     end
   end
 
+  defp write_toolchain(raw, repo_dir) do
+    SwebenchElixir.Toolchain.write_tool_versions!(
+      repo_dir,
+      Map.get(raw, "elixir_version"),
+      Map.get(raw, "otp_version")
+    )
+  end
+
   defp default_deps_fetcher(repo_dir) do
-    case System.cmd("mix", ["deps.get"], cd: repo_dir, stderr_to_stdout: true) do
+    env = SwebenchElixir.Toolchain.with_mise([])
+
+    case System.cmd("mix", ["deps.get"], cd: repo_dir, stderr_to_stdout: true, env: env) do
       {_, 0} -> :ok
       {out, code} -> {:error, {:deps_get_failed, code, out}}
     end
+  end
+
+  # Best-effort warm of the dependency build so that later derive/grade runs —
+  # which copy the repo to a throwaway tmp dir — don't pay a cold compile of the
+  # whole dep tree (heavy for repos like Bandit that pull credo/ex_doc/dialyxir
+  # into the test env). Compiling deps here once turns a multi-minute cold
+  # `mix test` into ~25s. Never fatal: the grader recompiles with `--force`
+  # anyway, so a warm miss only costs time, not correctness.
+  defp default_warmer(repo_dir) do
+    env = SwebenchElixir.Toolchain.with_mise([{"MIX_ENV", "test"}])
+    _ = System.cmd("mix", ["deps.compile"], cd: repo_dir, stderr_to_stdout: true, env: env)
+    :ok
   end
 
   @doc """
