@@ -1,0 +1,57 @@
+{
+  "base_commit": "1096cf15c830f5291989034ba02183cddaa58ef7",
+  "difficulty": "hard",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 2173,
+      "name": "connection closure / error handling raises an error if client closes before sendfile body is being written"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 2152,
+      "name": "connection closure / error handling returns an error if client closes while chunked body is being written"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 2130,
+      "name": "connection closure / error handling raises an error if client closes while body is being written"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-013",
+  "issue_body": "Hi,\r\nI have implemented SSE (Server-Sent-Events) using Plug and Bandit, and they work really cool until a user closes browser's tab. For some reason, my Plug.Conn isn't notified/invalidated and I can still send data (although it doesn't appear in Wireshark).  The code looks more or less like this\r\n\r\n```elixir\r\n get \"/api/resource/:resource_id/sse/event-stream\" do\r\n    viewers = PeerConnection.get_all_running() |> length()\r\n\r\n    {:ok, conn} =\r\n      conn\r\n      |> put_resp_header(\"content-type\", \"text/event-stream\")\r\n      |> put_resp_header(\"cache-control\", \"no-cache\")\r\n      |> send_chunked(200)\r\n      |> chunk(\"data: {\\\"viewerscount\\\": #{viewers}}\\n\\n\")\r\n\r\n    update_viewers_count(conn, self())\r\n  end\r\n\r\n\r\n  defp update_viewers_count(conn, pid) do\r\n    viewers = PeerConnection.get_all_running() |> length()\r\n    Process.send_after(self(), :update_viewerscount, @viewers_count_update_interval)\r\n\r\n    receive do\r\n      :update_viewerscount ->\r\n        {:ok, conn} = chunk(conn, \"data: {\\\"viewerscount\\\": #{viewers}}\\n\\n\")\r\n        update_viewers_count(conn, pid)\r\n    end\r\n  end\r\n```\r\n\r\nWhen I switched to the cowboy, everything works as expected, i.e. once the tab is closed, a process handling a connection on the server side is also closed.",
+  "issue_title": "Plug.Conn is not closed when user closes the browser's tab (SSE)",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 2019,
+      "name": "it should send `stop` events for malformed requests"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 2043,
+      "name": "it should send `stop` events for timed out requests"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 2067,
+      "name": "it should send `exception` events for erroring requests"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise stop/exception telemetry on the request path the client-closure handling fix touches.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 344,
+  "source_pr": 359,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
