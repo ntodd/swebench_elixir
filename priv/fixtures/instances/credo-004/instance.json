@@ -1,0 +1,47 @@
+{
+  "base_commit": "fa26d28fea5accf30c2322b39f90213b0d7edbd4",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/credo/check/refactor/abc_size_test.exs",
+      "line": 268,
+      "name": "it should NOT count ecto functions when Ecto.Query is imported"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "credo-004",
+  "issue_body": "### Environment\r\n\r\n* Credo version (`mix credo -v`): 0.9.0-rc8\r\n* Erlang/Elixir version (`elixir -v`): 1.6.1\r\n* Operating system: macOS\r\n\r\nGot a warning on this function\r\n```\r\ndef fun() do\r\n  Favorite\r\n  |> where(user_id: ^user.id)\r\n  |> join(:left, [f], t in Template, f.entity_id == t.id and f.entity_type == \"template\")\r\n  |> join(:left, [f, t], d in Document, f.entity_id == d.id and f.entity_type == \"document\")\r\n  |> join(:left, [f, t, d], dt in Template, dt.id == d.template_id)\r\n  |> join(:left, [f, t, d, dt], c in Category, c.id == t.category_id or c.id == dt.category_id)\r\n  |> select([f, t, d, dt, c], c)\r\n  |> distinct(true)\r\n  |> Repo.all()\r\nend\r\n```\r\n\r\n`Function is too complex (ABC size is 34, max is 30).`\r\n\r\nNot sure if it is correct behavior, but I didn't expect that Ecto query will be taken into ABC size\r\n\r\n\r\n",
+  "issue_title": "ABC size with Ecto query",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/credo/check/refactor/abc_size_test.exs",
+      "line": 219,
+      "name": "it should report a violation"
+    },
+    {
+      "file": "test/credo/check/refactor/abc_size_test.exs",
+      "line": 236,
+      "name": "it should NOT count map/struct field access with dot notation for abc size"
+    },
+    {
+      "file": "test/credo/check/refactor/abc_size_test.exs",
+      "line": 250,
+      "name": "it should NOT count functions given to ignore for abc size"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise ABCSize counting (including ignore/no-count cases) around the Ecto.Query fix.",
+  "repo": "rrrene/credo",
+  "source_issue": 561,
+  "source_pr": 735,
+  "tags": [
+    "credo",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
