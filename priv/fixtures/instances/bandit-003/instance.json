@@ -1,0 +1,67 @@
+{
+  "base_commit": "de175959d5f62293b9e923f85847e1cf0e24e2dd",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http2/protocol_test.exs",
+      "line": 2221,
+      "name": "absolute-form request target (with :authority header, RFC9112\u00a73.2.2) derives port from schema default if no port specified in host header"
+    },
+    {
+      "file": "test/bandit/http2/protocol_test.exs",
+      "line": 1985,
+      "name": "origin-form request target (no :authority header, RFC9113\u00a78.3.1) derives port from schema default if no port specified in host header"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 125,
+      "name": "origin-form request target (RFC9112\u00a73.2.1) derives port from schema default if no host header set in HTTP/1.0"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 248,
+      "name": "absolute-form request target (RFC9112\u00a73.2.2) derives port from schema default if no port specified in the URI"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 118,
+      "name": "origin-form request target (RFC9112\u00a73.2.1) derives port from schema default if no port specified in host header"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-003",
+  "issue_body": "Assuming we want to keep compatibility with cowboy:\r\n\r\nWhen the host header is set with cowboy without an explicit port, cowboy will default to port 80. \r\n\r\nTo reproduce:\r\n\r\n```bash\r\ncurl -H \"Host: foo.co.za\" http://localhost:4000\r\n```\r\nShould set conn.port to 80\r\n\r\n```bash\r\ncurl http://localhost:4000\r\n```\r\nShould set conn.port to 4000\r\n\r\nand \r\n\r\n```bash\r\ncurl -H \"Host: foo.co.za:9999\" http://localhost:4000\r\n```\r\nShould set conn.port to 9999\r\n\r\nThis is currently a issue with ueberauth when generating the callback_url. ",
+  "issue_title": "Host port should default to 80 if the Host header has been set",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 85,
+      "name": "derives port from host header"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 112,
+      "name": "returns 400 if port cannot be parsed from host header"
+    },
+    {
+      "file": "test/bandit/http2/protocol_test.exs",
+      "line": 1918,
+      "name": "derives port from host header"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise port/host derivation from the host header on both protocols that the port-default fix touches, guarding normal port parsing.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 106,
+  "source_pr": 228,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
