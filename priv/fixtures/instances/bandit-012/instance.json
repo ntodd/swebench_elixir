@@ -1,0 +1,47 @@
+{
+  "base_commit": "93cf850e88933c55397388ce26effc559dc6202d",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 153,
+      "name": "plug error logging it should provide useful metadata to logger handlers when unknown exceptions are raised"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "bandit-012",
+  "issue_body": "Hey there :wave: \r\n\r\n`crash_reason` metadata useful for `Logger` [handlers](https://hexdocs.pm/logger/main/Logger.html#module-erlang-otp-handlers), so that they can receive the original exception values in addition to the formatted error string.\r\n\r\nElixir Logger docs:\r\nhttps://hexdocs.pm/logger/1.17.3/Logger.html#module-metadata\r\n\r\n![image](https://github.com/user-attachments/assets/2048a839-1a8f-45af-8360-a344a3fc6486)\r\n\r\nExamples:\r\n- `plug_cowboy`\r\n  - https://github.com/elixir-plug/plug_cowboy/blob/ced253f035f2a07ebed17cfacb64d4f16357a750/lib/plug/cowboy/translator.ex#L42-L46\r\n  - https://github.com/elixir-plug/plug_cowboy/blob/ced253f035f2a07ebed17cfacb64d4f16357a750/lib/plug/cowboy/translator.ex#L64\r\n  - https://github.com/elixir-plug/plug_cowboy/blob/ced253f035f2a07ebed17cfacb64d4f16357a750/lib/plug/cowboy/handler.ex#L52-L63\r\n- `broadway`\r\n  - https://github.com/dashbitco/broadway/blob/9eaf2140b6c1f36b25f990a7c74052bece26aadc/lib/broadway/acknowledger.ex#L108-L110\r\n  - https://github.com/dashbitco/broadway/blob/9eaf2140b6c1f36b25f990a7c74052bece26aadc/lib/broadway/acknowledger.ex#L88-L91\r\n- `db_connection`\r\n  - https://github.com/elixir-ecto/db_connection/blob/c6dcdf92a205e02da2468258085bc0792d39df09/lib/db_connection.ex#L1728-L1744\r\n- `nimble_pool`\r\n  - https://github.com/dashbitco/nimble_pool/blob/64a3b081dc804bbe214ad739a7c5a5c2c298c086/lib/nimble_pool.ex#L1081-L1101\r\n- `quantum`\r\n  - https://github.com/quantum-elixir/quantum-core/blob/3e3ccb911c54b9784c5ff44c2fabf3664577a6e1/lib/quantum/executor.ex#L141-L150  \r\n\r\nRelated discussion in mailing list: https://groups.google.com/g/elixir-lang-core/c/pWz-uTVMEVM.",
+  "issue_title": "Missing `crash_reason` metadata in logged exceptions",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 141,
+      "name": "it should return 500 and log when unknown exceptions are raised"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 183,
+      "name": "it should return the code and not log when known exceptions are raised"
+    },
+    {
+      "file": "test/bandit/http1/request_test.exs",
+      "line": 194,
+      "name": "it should log known exceptions if so configured"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise plug error logging around the crash_reason metadata the fix adds, guarding known/unknown exception logging.",
+  "repo": "mtrudel/bandit",
+  "source_issue": 413,
+  "source_pr": 417,
+  "tags": [
+    "bandit",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
