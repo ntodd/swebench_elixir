@@ -1,0 +1,52 @@
+{
+  "base_commit": "6e72becba5908c1543619bcb741ee2b1c8e9fb73",
+  "difficulty": "medium",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/credo/check/refactor/negated_is_nil_test.exs",
+      "line": 125,
+      "name": "it should report two violations in a module with multiple functions when two are problematic"
+    },
+    {
+      "file": "test/credo/check/refactor/negated_is_nil_test.exs",
+      "line": 112,
+      "name": "it should report only one violation in a module with multiple functions when only one is problematic"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "credo-005",
+  "issue_body": "### Precheck\r\n\r\n* Proposals for new features should be submitted via: https://github.com/rrrene/credo-proposals\r\n* For bugs, please do a quick search and make sure the bug has not yet been reported here\r\n\r\n### Environment\r\n\r\n* Credo version (`mix credo -v`): 1.7.0\r\n* Erlang/Elixir version (`elixir -v`): 1.14.2\r\n* Operating system: Any\r\n\r\n### What were you trying to do?\r\n\r\nWhen using the `NegatedIsNil` check and a file has a violation, the ast traversal is mishandling the issues list and will concatenate the list with itself for every other function with a non violating guard in the file after the violation is found.\r\nThe results will range from reporting the same line multiple times up to consuming all available memory until it's killed, depending on the number of functions with guards that come after a violating function in a file.\r\n\r\nA benign example:\r\n\r\n```elixir\r\ndefmodule Credobomb do\r\n  def hello(a) when not is_nil(a), do: a\r\n\r\n  def foo1(x) when is_integer(x), do: x\r\n\r\n  def foo2(x) when is_integer(x), do: x\r\nend\r\n```\r\n\r\n```\r\nmix credo --strict \r\nChecking 3 source files ...\r\n\r\n  Refactoring opportunities                                                                                                                           \r\n\u2503 \r\n\u2503 [F] \u2198 Negated is_nil in guard clause found\r\n\u2503       lib/credobomb.ex:2 #(Credobomb.hello)\r\n\u2503 [F] \u2198 Negated is_nil in guard clause found\r\n\u2503       lib/credobomb.ex:2 #(Credobomb.hello)\r\n\u2503 [F] \u2198 Negated is_nil in guard clause found\r\n\u2503       lib/credobomb.ex:2 #(Credobomb.hello)\r\n\u2503 [F] \u2198 Negated is_nil in guard clause found\r\n\u2503       lib/credobomb.ex:2 #(Credobomb.hello)\r\n\u2503 [F] \u2198 Negated is_nil in guard clause found\r\n\u2503       lib/credobomb.ex:2 #(Credobomb.hello)\r\n\u2503 [F] \u2198 Negated is_nil in guard clause found\r\n\u2503       lib/credobomb.ex:2 #(Credobomb.hello)\r\n\u2503 [F] \u2198 Negated is_nil in guard clause found\r\n\u2503       lib/credobomb.ex:2 #(Credobomb.hello)\r\n\u2503 [F] \u2198 Negated is_nil in guard clause found\r\n\u2503       lib/credobomb.ex:2 #(Credobomb.hello)\r\n\u2503 [F] \u2198 Negated is_nil in guard clause found\r\n\u2503       lib/credobomb.ex:2 #(Credobomb.hello)\r\n```\r\n\r\nThe issues list ends up containing 3^n entries where n = the number of guarded functions after a violating function. Multiple violating functions will increase this. A further illustration can be seen by reordering the functions in the file:\r\n\r\n```elixir\r\ndefmodule Credobomb do\r\n  def foo1(x) when is_integer(x), do: x\r\n\r\n  def foo2(x) when is_integer(x), do: x\r\n\r\n  def hello(a) when not is_nil(a), do: a\r\nend\r\n```\r\n\r\n```\r\nmix credo --strict \r\nChecking 3 source files ...\r\n\r\n  Refactoring opportunities                                                                                                                           \r\n\u2503 \r\n\u2503 [F] \u2198 Negated is_nil in guard clause found\r\n\u2503       lib/credobomb.ex:6 #(Credobomb.hello)\r\n```\r\n\r\n",
+  "issue_title": "NegatedIsNil check can consume all available memory",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/credo/check/refactor/negated_is_nil_test.exs",
+      "line": 10,
+      "name": "it should NOT report expected code"
+    },
+    {
+      "file": "test/credo/check/refactor/negated_is_nil_test.exs",
+      "line": 34,
+      "name": "it should report a violation - `when not is_nil`"
+    },
+    {
+      "file": "test/credo/check/refactor/negated_is_nil_test.exs",
+      "line": 86,
+      "name": "it should NOT report a violation - `not is_nil is not part of a guard clause`"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise NegatedIsNil report/no-report behavior around the memory-blowup fix.",
+  "repo": "rrrene/credo",
+  "source_issue": 1056,
+  "source_pr": 1094,
+  "tags": [
+    "credo",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}
