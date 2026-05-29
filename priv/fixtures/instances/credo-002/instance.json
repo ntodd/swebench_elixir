@@ -1,0 +1,47 @@
+{
+  "base_commit": "20e62ee3ca0a04e615f80752edd4f7e234709295",
+  "difficulty": "easy",
+  "elixir_version": "1.18.1",
+  "external_services": [],
+  "fail_to_pass": [
+    {
+      "file": "test/credo/check/readability/nested_function_calls_test.exs",
+      "line": 10,
+      "name": "it should NOT report code with no nested function calls"
+    }
+  ],
+  "fixture_base_path": "repo",
+  "gold_patch_path": "gold.patch",
+  "hints_text": "",
+  "instance_id": "credo-002",
+  "issue_body": "### Environment\r\n\r\n* Credo version (`mix credo -v`):\r\n```\r\n$ mix credo -v\r\n1.7.10-ref.(HEAD od\u0142\u0105czone na origin/master).2e15cdd2\r\n```\r\n* Erlang/Elixir version (`elixir -v`):\r\n```\r\n$ elixir -v\r\nErlang/OTP 27 [erts-15.2] [source] [64-bit] [smp:32:32] [ds:32:32:10] [async-threads:1] [jit:ns]\r\n\r\nElixir 1.18.0-rc.0 (f00f759) (compiled with Erlang/OTP 27)\r\n```\r\n* Operating system:\r\n> Gentoo Linux using `desktop/plasma` profile for version `23.0` and with kernel version `6.6.41`.\r\n\r\n### What were you trying to do?\r\n\r\nI have simply tried to use non-literal as `Keyword`'s value. In my case it's user-defined type with some argument.\r\n\r\n```elixir\r\n@type type_name :: Keyword.t(Some.remote(some_arg))\r\n```\r\n\r\n### Expected outcome\r\n\r\nThis check should not appear for all [Typespec attributes | Module @ Elixir documentation](https://hexdocs.pm/elixir/Module.html#module-typespec-attributes).\r\n\r\n### Actual outcome\r\n\r\n```\r\nChecking (\u2026) source files ...\r\n\r\n  Code Readability                                                                                                               \r\n\u2503 \r\n\u2503 [R] \u2192 Use a pipeline instead of nested function calls.\r\n\u2503       (\u2026)\r\n\r\nPlease report incorrect results: https://github.com/rrrene/credo/issues\r\n\r\nAnalysis took 0.1 seconds (0.04s to load, 0.1s running 102 checks on (\u2026) files)\r\n(\u2026) mods/funs, found 1 code readability issue.\r\n\r\nUse `mix credo explain` to explain issues, `mix credo --help` for options.\r\n```",
+  "issue_title": "False positive within typespecs on NestedFunctionCalls code readability check ",
+  "otp_version": "27.2",
+  "pass_to_pass": [
+    {
+      "file": "test/credo/check/readability/nested_function_calls_test.exs",
+      "line": 26,
+      "name": "it should NOT report string interpolation"
+    },
+    {
+      "file": "test/credo/check/readability/nested_function_calls_test.exs",
+      "line": 104,
+      "name": "it should NOT report nested function calls when the outer function is in the whitelist"
+    },
+    {
+      "file": "test/credo/check/readability/nested_function_calls_test.exs",
+      "line": 160,
+      "name": "it should report two nested functions calls when the inner call receives arguments"
+    }
+  ],
+  "pass_to_pass_rationale": "These exercise NestedFunctionCalls report/no-report behavior around the typespec false-positive fix.",
+  "repo": "rrrene/credo",
+  "source_issue": 1170,
+  "source_pr": 1185,
+  "tags": [
+    "credo",
+    "real-repo"
+  ],
+  "test_patch_path": "test.patch",
+  "verification_status": "verified"
+}

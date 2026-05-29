@@ -1,0 +1,16 @@
+diff --git a/lib/credo/check/readability/nested_function_calls.ex b/lib/credo/check/readability/nested_function_calls.ex
+index 9336b99e5..a57b9f607 100644
+--- a/lib/credo/check/readability/nested_function_calls.ex
++++ b/lib/credo/check/readability/nested_function_calls.ex
+@@ -68,8 +68,9 @@ defmodule Credo.Check.Readability.NestedFunctionCalls do
+     {nil, acc}
+   end
+ 
+-  # We don't look into @type attributes
+-  defp traverse({:@, _, [{:type, _, _args}]}, acc, _issue) do
++  # We don't look into typespec attributes
++  defp traverse({:@, _, [{attr_name, _, _args}]}, acc, _issue)
++    when attr_name in ~w[callback macrocallback opaque spec type typep]a do
+     {nil, acc}
+   end
+ 
